@@ -21,6 +21,7 @@ const WEAPON_SCRIPTS := {
 	"fire": preload("res://scripts/weapons/fire_jutsu.gd"),
 	"water": preload("res://scripts/weapons/water_jutsu.gd"),
 	"thunder": preload("res://scripts/weapons/thunder_jutsu.gd"),
+	"wood": preload("res://scripts/weapons/wood_jutsu.gd"),
 }
 
 const DASH_DISTANCE := 64.0

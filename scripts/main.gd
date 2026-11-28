@@ -502,26 +502,46 @@ static func _option(kind: String, id: String, title: String, level_text: String,
 
 
 func _roll_options() -> Array:
+	# 이미 든 기술의 갈래(시작 쿠나이 제외)와 조합 짝을 보고 카드마다 가중치를 매긴다
+	var schools := {}
+	for wid in player.weapons:
+		if wid != "kunai":
+			schools[GameData.WEAPONS[wid].get("school", "")] = true
+	var W: Dictionary = GameData.CARD_WEIGHT
 	var pool := []
 	for id in GameData.WEAPONS:
 		var d: Dictionary = GameData.WEAPONS[id]
 		var lv := player.weapon_level(id)
 		if lv == 0 and player.weapons.size() < GameData.MAX_WEAPONS:
-			pool.append(_option("weapon", id, d.name, "새 기술", d.desc, d.get("school", "")))
+			var o := _option("weapon", id, d.name, "새 기술", d.desc, d.get("school", ""))
+			var partners: Array = GameData.COMBOS.get(id, []).filter(func(pid): return player.weapon_level(pid) > 0)
+			if not partners.is_empty():
+				o.combo = "조합: " + ", ".join(partners.map(func(pid): return GameData.WEAPONS[pid].name))
+				o.weight = W.combo
+			elif schools.has(d.get("school", "")):
+				o.weight = W.same_school
+			pool.append(o)
 		elif lv > 0 and lv < d.max_level:
 			var desc: String = d.desc
 			if lv + 1 == d.max_level and GameData.EVOLUTIONS.has(id):
 				var evo: Dictionary = GameData.EVOLUTIONS[id]
 				desc += "\n\n최대 레벨! %s가 있으면\n보물 상자에서 진화" % GameData.PASSIVES[evo.passive].name
-			pool.append(_option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", "")))
+			var o := _option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", ""))
+			o.weight = W.owned_weapon
+			pool.append(o)
 	for id in GameData.PASSIVES:
 		var d: Dictionary = GameData.PASSIVES[id]
 		var lv := player.passive_level(id)
 		if lv == 0 and player.passives.size() >= GameData.MAX_PASSIVES:
 			continue
 		if lv < d.max_level:
-			pool.append(_option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", "")))
-	pool.shuffle()
+			var o := _option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", ""))
+			o.weight = W.owned_passive if lv > 0 else (W.passive_school if schools.has(d.get("school", "")) else 1.0)
+			pool.append(o)
+	# 가중치 뽑기: 키 = randf()^(1/가중치), 큰 순서대로
+	for o in pool:
+		o.key = pow(randf(), 1.0 / o.get("weight", 1.0))
+	pool.sort_custom(func(x, y): return x.key > y.key)
 	# 첫 레벨업에는 기폭수리검이 꼭 나온다
 	if _levelups_rolled == 0:
 		for i in pool.size():

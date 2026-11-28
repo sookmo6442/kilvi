@@ -59,6 +59,7 @@ func _explode() -> void:
 	fx.position = center
 	fx.radius = blast_radius
 	get_parent().add_child(fx)
+	Wildfire.ignite(get_tree(), get_parent(), center, blast_radius, burn_time, burn_dps)
 	queue_free()
 
 

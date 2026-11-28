@@ -106,6 +106,8 @@ func _physics_process(delta: float) -> void:
 		spd = DASH_SPEED
 		separation = Vector2.ZERO
 		_knock = Vector2.ZERO
+	if root_left > 0.0 and _dash_left <= 0.0:
+		spd *= 0.4 # 덩굴: 보스는 느려지기만
 	position += dir * spd * delta + _knock * delta + separation * 0.2 * delta
 	separation = Vector2.ZERO
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)

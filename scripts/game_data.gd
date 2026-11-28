@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.19"
+const VERSION := "0.20"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -26,7 +26,29 @@ const WEAPONS := {
 	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
 	"fire": {"name": "화둔", "school": "인술", "desc": "바라보는 방향으로 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
 	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다.", "max_level": 8},
+	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다.", "max_level": 8},
 	"thunder": {"name": "뇌둔", "school": "인술", "desc": "랜덤한 적에게 번개가 떨어진다. 젖은 적을 먼저 노리고, 주변 젖은 적에게도 튄다.", "max_level": 8},
+}
+
+## 조합: 같이 들면 서로 강해지는 기술. 레벨업 카드에서 이미 든 짝이 있으면 "조합" 표시가 붙고 더 자주 나온다.
+## 인술: 수+뇌 감전, 수+목 성장, 화+목 들불. 체술: 셋 모두 한 번의 대시에 이어진다.
+const COMBOS := {
+	"water": ["thunder", "wood"],
+	"thunder": ["water"],
+	"wood": ["water", "fire"],
+	"fire": ["wood"],
+	"gale": ["burst", "clone"],
+	"burst": ["gale", "clone"],
+	"clone": ["gale", "burst"],
+}
+
+## 레벨업 카드 가중치. 기본 1에서 아래 배율을 곱한다.
+const CARD_WEIGHT := {
+	"owned_weapon": 2.5,   # 이미 든 기술의 레벨업
+	"combo": 3.0,          # 이미 든 기술과 조합되는 새 기술
+	"same_school": 2.0,    # 이미 든 기술(시작 쿠나이 제외)과 같은 갈래의 새 기술
+	"owned_passive": 1.5,  # 이미 든 패시브의 레벨업
+	"passive_school": 1.5, # 이미 든 기술과 같은 갈래의 새 패시브
 }
 
 ## 첫 레벨업에 반드시 나오는 무기
@@ -48,6 +70,7 @@ const TECH := {
 	"clone": {"damage": 30.0, "damage_lv": 10.0, "radius": 46.0, "radius_lv": 4.0, "life": 1.0, "life_lv": 0.1},
 	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "blast_lv": 2.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
+	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "radius_lv": 1.5, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
 	"thunder": {"damage": 22.0, "damage_lv": 8.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 16.0, "warn": 0.35, "chain_range": 80.0, "chain_max": 4, "chain_mult": 0.7},
 }
 

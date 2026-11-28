@@ -16,6 +16,7 @@
 | fire.png | 화둔 (인술) |
 | water.png | 수둔 (인술) |
 | thunder.png | 뇌둔 (인술) |
+| wood.png | 목둔 (인술) |
 | flash.png | 섬광 베기 (특수 스킬) |
 | wraps.png | 손목 붕대 |
 | fur.png | 검은 털 |

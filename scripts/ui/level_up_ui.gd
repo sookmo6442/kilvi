@@ -4,7 +4,7 @@ extends CanvasLayer
 ##
 ## 카드 구조 (위 → 아래)
 ##   1. 아이콘 칸: res://art/icons/<id>.png 가 있으면 그 그림을, 없으면 빈 칸을 보여 준다.
-##   2. 설명 칸: 이름, 레벨, 설명.
+##   2. 설명 칸: 이름, 레벨, (조합 표시), 설명.
 
 signal chosen(option: Dictionary)
 
@@ -20,6 +20,7 @@ var _cards: Array[Button] = []
 var _icons: Array[TextureRect] = []
 var _names: Array[Label] = []
 var _levels: Array[Label] = []
+var _combos: Array[Label] = []
 var _descs: Array[Label] = []
 var _options: Array = []
 var _title: Label
@@ -119,6 +120,13 @@ func _make_card(i: int) -> Button:
 	dv.add_child(level_label)
 	_levels.append(level_label)
 
+	# 조합 표시: 이미 든 기술과 이어지는 카드에만 뜬다
+	var combo_label := _label(Color(0.5, 1.0, 0.55))
+	combo_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
+	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dv.add_child(combo_label)
+	_combos.append(combo_label)
+
 	var desc := _label(Color(0.85, 0.82, 0.76))
 	desc.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -148,6 +156,8 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 			_levels[i].text = o.get("level", "")
 			_levels[i].visible = _levels[i].text != ""
 			_levels[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(o.get("school", ""), UiStyle.ORANGE))
+			_combos[i].text = "★ " + o.combo if o.get("combo", "") != "" else ""
+			_combos[i].visible = _combos[i].text != ""
 			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
 			var path: String = o.get("icon", "")
 			_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null

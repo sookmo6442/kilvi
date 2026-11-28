@@ -144,6 +144,8 @@ func _physics_process(delta: float) -> void:
 			_charging = 0.45
 			_charge_timer = randf_range(2.2, 3.2)
 
+	if root_left > 0.0:
+		spd = 0.0 # 덩굴에 묶여 제자리
 	position += dir * spd * delta + _knock * delta + separation * delta
 	separation = Vector2.ZERO
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
@@ -165,6 +167,13 @@ var wet_left := 0.0   # 수둔: 젖음. 젖은 적에게 떨어진 번개는 주
 var burn_left := 0.0  # 화둔: 불탐. 0.5초마다 피해.
 var burn_dps := 0.0
 var _burn_tick := 0.0
+var root_left := 0.0  # 목둔: 묶임. 제자리에 고정된다(보스는 느려지기만).
+
+
+func apply_root(t: float) -> void:
+	if root_left <= 0.0:
+		queue_redraw()
+	root_left = maxf(root_left, t * (0.3 if is_boss else 1.0))
 
 
 func apply_wet(t: float) -> void:
@@ -186,6 +195,10 @@ func _process(delta: float) -> void:
 	if wet_left > 0.0:
 		wet_left -= delta
 		if wet_left <= 0.0:
+			queue_redraw()
+	if root_left > 0.0:
+		root_left -= delta
+		if root_left <= 0.0:
 			queue_redraw()
 	if burn_left > 0.0:
 		burn_left -= delta
@@ -307,6 +320,11 @@ func _draw_marks() -> void:
 
 
 func _draw_status(inv: Vector2) -> void:
+	if root_left > 0.0:
+		# 발목을 감은 덩굴
+		draw_set_transform(Vector2(0, radius * 0.6), 0.0, inv)
+		draw_arc(Vector2.ZERO, radius * 0.9, 0.2, PI - 0.2, 10, Color(0.3, 0.7, 0.25), 2.0)
+		draw_arc(Vector2(0, -3), radius * 0.8, 0.4, PI - 0.4, 10, Color(0.4, 0.8, 0.3), 1.5)
 	# 머리 위 작은 상태 표시: 젖음(물방울), 불탐(불꽃)
 	var x := -4.0 if wet_left > 0.0 and burn_left > 0.0 else 0.0
 	if wet_left > 0.0:
