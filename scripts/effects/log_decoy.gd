@@ -12,7 +12,8 @@ var _life := LIFE
 
 func _ready() -> void:
 	z_index = 0
-	_blast = BLAST_RADIUS * (1.4 if level >= 3 else 1.0) * (1.4 if level >= 4 else 1.0)
+	# 단계마다 폭발 반경이 커진다 (Lv.1 1배 → Lv.4 1.9배)
+	_blast = BLAST_RADIUS * (1.0 + GameData.LOG_BLAST_PER_LV * (level - 1))
 
 
 func _process(delta: float) -> void:
