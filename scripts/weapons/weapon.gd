@@ -59,6 +59,16 @@ func tech(id: String, key: String) -> float:
 	return d[key] + d.get(key + "_lv", 0.0) * (level - 1)
 
 
+## 레벨에 따른 크기 배율: 레벨마다 +10%
+func lv_size() -> float:
+	return 1.0 + GameData.SIZE_PER_LEVEL * (level - 1)
+
+
+## 레벨에 따른 투사체 수: base개에서 레벨마다 +1
+func lv_count(base: int = 1) -> int:
+	return base + (level - 1)
+
+
 func enemies_in_radius(center: Vector2, r: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []
 	for e in get_tree().get_nodes_in_group("enemies"):

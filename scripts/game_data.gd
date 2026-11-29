@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.4"
+const VERSION := "0.24.5"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -17,12 +17,12 @@ const SCHOOLS := {
 }
 
 const WEAPONS := {
-	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 짝수 레벨마다 한 자루씩 늘어난다.", "max_level": 8},
+	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 레벨마다 한 자루씩 늘어난다.", "max_level": 8},
 	"shuriken": {"name": "표창", "school": "비술", "desc": "킬비 주위를 도는 표창.", "max_level": 8},
 	"smoke": {"name": "연기탄", "school": "비술", "desc": "발밑에 적을 느리게 하는 연기를 남긴다.", "max_level": 8},
 	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가 적에게 박히고, 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
-	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
-	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 4·7레벨에는 지나온 잔영도 차례로 터진다.", "max_level": 8},
+	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고 검기가 하나씩 늘어나며, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
+	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 2레벨부터 레벨마다 지나온 잔영이 하나씩 더 터진다.", "max_level": 8},
 	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
 	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
 	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
@@ -83,16 +83,20 @@ const PASSIVES := {
 	"ears": {"name": "긴 귀", "school": "체술", "desc": "획득 범위 +25%", "max_level": 5},
 }
 
+## 모든 기술 공통: 레벨이 오를 때마다 투사체 +1, 크기 +SIZE_PER_LEVEL(10%).
+## 크기 배율 = 1 + SIZE_PER_LEVEL * (레벨 - 1). 그래서 아래 TECH의 크기 값에는 _lv를 두지 않는다.
+const SIZE_PER_LEVEL := 0.1
+
 ## 체술·인술 수치. 레벨 l에서 값 = base + per_level * (l - 1)
 const TECH := {
-	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0, "crescent_lv": 3.0},
-	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0, "radius_lv": 4.0},
-	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "radius_lv": 4.0, "life": 1.0, "life_lv": 0.1},
+	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0},
+	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0},
+	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "life": 1.0, "life_lv": 0.1},
 	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
-	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "radius_lv": 3.0, "cooldown": 7.0, "cooldown_lv": -0.4},
-	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "blast_lv": 2.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
+	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
+	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
-	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "radius_lv": 1.5, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
+	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
 	"thunder": {"damage": 22.0, "damage_lv": 8.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 16.0, "warn": 0.35, "chain_range": 80.0, "chain_max": 4, "chain_mult": 0.7},
 }
 

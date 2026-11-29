@@ -1,6 +1,6 @@
 extends Weapon
 ## 인술 · 수둔: 적을 끝까지 따라가는 물 유도탄. 맞은 적은 느려지고 젖는다.
-## 매 레벨: 피해 증가, 쿨타임 감소 / 2·4·6·8레벨: 유도탄 +1
+## 매 레벨: 유도탄 +1, 크기 +10%, 피해 증가, 쿨타임 감소
 
 const WaterBolt := preload("res://scripts/weapons/water_bolt.gd")
 
@@ -10,7 +10,7 @@ func get_cooldown() -> float:
 
 
 func _count() -> int:
-	return 1 + int(level / 2)
+	return lv_count()
 
 
 func fire() -> void:
@@ -26,5 +26,6 @@ func fire() -> void:
 		b.damage = tech("water", "damage") * player.might
 		b.wet_time = GameData.TECH.water.wet_time * player.duration
 		b.slow_time = GameData.TECH.water.slow_time * player.duration
-		b.splash_radius = GameData.TECH.water.splash * player.area
+		b.splash_radius = GameData.TECH.water.splash * player.area * lv_size()
+		b.scale = Vector2.ONE * lv_size()
 		player.world.add_child(b)

@@ -212,6 +212,11 @@ func _body_tech(id: String, key: String) -> float:
 	return d[key] + d.get(key + "_lv", 0.0) * (weapon_level(id) - 1)
 
 
+## 체술 기술 레벨에 따른 크기 배율: 레벨마다 +10%
+func _body_size(id: String) -> float:
+	return 1.0 + GameData.SIZE_PER_LEVEL * (weapon_level(id) - 1)
+
+
 func _handle_dash_input(_delta: float) -> void:
 	if not Input.is_action_just_pressed("dash"):
 		return
@@ -229,7 +234,7 @@ func _update_body_dash(delta: float) -> void:
 		_afterimage_t = 0.025
 		_spawn_afterimage()
 	if weapon_level("gale") > 0:
-		var r := 12.0 * area_visual()
+		var r := 12.0 * area_visual() * _body_size("gale")
 		var dmg := _body_tech("gale", "damage") * might
 		for e in get_tree().get_nodes_in_group("enemies"):
 			var enemy := e as Enemy
@@ -260,32 +265,42 @@ func _spawn_afterimage() -> void:
 	world.add_child(a)
 
 
-## 질풍: 대시 끝에서 앞쪽으로 초승달 검기를 휘두른다. 검기 안의 적은 질풍 피해를 한 번 더 받는다.
+## 질풍: 대시 끝에서 초승달 검기를 휘두른다. 레벨마다 검기 +1: 첫 검기는 앞쪽, 나머지는 둘레에 고르게.
+## 검기 안의 적은 질풍 피해를 한 번 더 받는다(검기가 겹친 자리는 검기마다).
 func _gale_crescent() -> void:
-	var r := _body_tech("gale", "crescent") * area_visual()
-	var fx: Node2D = SlashArc.new()
-	fx.position = position
-	fx.radius = r
-	fx.sweep = 2.8 * (1.0 if randf() < 0.5 else -1.0)
-	fx.start_angle = _dash_dir.angle() - fx.sweep / 2.0
-	fx.duration = 0.1
-	fx.color = Color(1.0, 0.75, 0.35)
-	world.add_child(fx)
+	var r := _body_tech("gale", "crescent") * area_visual() * _body_size("gale")
+	var n := maxi(weapon_level("gale"), 1)
+	var sweep := 2.8 if n <= 2 else TAU / n + 0.3
 	var dmg := _body_tech("gale", "damage") * might
-	for e in get_tree().get_nodes_in_group("enemies"):
-		var enemy := e as Enemy
-		if enemy == null or enemy.dead:
-			continue
-		var to := enemy.global_position - position
-		if to.length() <= r + enemy.radius * enemy.size_mult and to.dot(_dash_dir) > -4.0:
+	var dir_sign := 1.0 if randf() < 0.5 else -1.0
+	for i in n:
+		var center := _dash_dir.angle() + TAU * i / n
+		var fx: Node2D = SlashArc.new()
+		fx.position = position
+		fx.radius = r
+		fx.sweep = sweep * dir_sign
+		fx.start_angle = center - fx.sweep / 2.0
+		fx.duration = 0.1
+		fx.color = Color(1.0, 0.75, 0.35)
+		world.add_child(fx)
+		for e in get_tree().get_nodes_in_group("enemies"):
+			var enemy := e as Enemy
+			if enemy == null or enemy.dead:
+				continue
+			var to := enemy.global_position - position
+			if to.length() > r + enemy.radius * enemy.size_mult:
+				continue
+			# 킬비 바로 옆은 방향과 상관없이 맞는다
+			if to.length() > 10.0 and absf(angle_difference(center, to.angle())) > sweep / 2.0:
+				continue
 			enemy.take_damage(dmg, to.normalized() * 120.0)
 
 
-## 잔영 폭발: 지나온 길(4·7레벨)과 도착점이 차례로 터진다.
+## 잔영 폭발: 지나온 길과 도착점이 차례로 터진다. 레벨마다 잔영 폭발 +1(1레벨은 도착점만).
 func _burst() -> void:
 	var lv := weapon_level("burst")
-	var trail_points := 0 if lv < 4 else (2 if lv < 7 else 4)
-	var r := _body_tech("burst", "radius") * area
+	var trail_points := lv - 1
+	var r := _body_tech("burst", "radius") * area * _body_size("burst")
 	var chain: Node2D = BurstChain.new()
 	chain.damage = _body_tech("burst", "damage") * might
 	var t := 0.05
@@ -312,7 +327,7 @@ func _try_clone() -> void:
 	c.position = _dash_start
 	c.facing_x = signf(_visual.scale.x)
 	c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
-	c.radius = _body_tech("clone", "radius") * area
+	c.radius = _body_tech("clone", "radius") * area * _body_size("clone")
 	c.damage = _body_tech("clone", "damage") * might
 	world.add_child(c)
 	_spawn_puff(_dash_start)
@@ -334,7 +349,7 @@ func _try_counter() -> bool:
 	var lv := weapon_level("counter")
 	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown"))
 	_invuln = maxf(_invuln, 0.5 if lv < 4 else 0.8)
-	var r := _body_tech("counter", "radius") * area
+	var r := _body_tech("counter", "radius") * area * _body_size("counter")
 	var dmg := _body_tech("counter", "damage") * might
 	# 한 바퀴 베기: 흰 칼자국 두 겹
 	for k in 2:
@@ -368,7 +383,7 @@ func _try_counter() -> bool:
 		chain.damage = _body_tech("burst", "damage") * might
 		chain.points.append(position)
 		chain.delays.append(0.08)
-		chain.radii.append(_body_tech("burst", "radius") * area)
+		chain.radii.append(_body_tech("burst", "radius") * area * _body_size("burst"))
 		world.add_child(chain)
 	if weapon_level("clone") > 0:
 		var c: Node2D = ShadowClone.new()
@@ -376,7 +391,7 @@ func _try_counter() -> bool:
 		c.position = position
 		c.facing_x = signf(_visual.scale.x)
 		c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
-		c.radius = _body_tech("clone", "radius") * area
+		c.radius = _body_tech("clone", "radius") * area * _body_size("clone")
 		c.damage = _body_tech("clone", "damage") * might
 		world.add_child(c)
 	var m := get_tree().current_scene
