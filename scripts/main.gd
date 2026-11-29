@@ -95,7 +95,7 @@ func _open_skill_select() -> void:
 		var d: Dictionary = GameData.SKILLS[id]
 		if id == last_skill:
 			focus = options.size()
-		options.append(_option("skill", id, d.name, "%s · 쿨타임 %d초" % [d.key, int(d.cooldown)], d.desc))
+		options.append(_option("skill", id, d.name, "%s · 쿨타임 %d초" % [d.key, int(d.cooldown)], "%s\n쿨타임 %d초" % [d.desc, int(d.cooldown)], "", d.key))
 	level_up_ui.open(options, "특수 스킬을 하나 고르세요", focus)
 
 
@@ -203,7 +203,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if menu.visible:
 			menu.close()
 		else:
-			menu.open("일시정지", "F11  전체 화면 전환", [["resume", "계속하기"], ["restart", "처음부터"], ["quit", "게임 종료"]], _status_rows(), _skill_sections())
+			menu.open("일시정지", "F11  전체 화면 전환", [["resume", "계속하기"], ["restart", "처음부터"], ["quit", "게임 종료"]], _status_rows(), _skill_sections(), _combo_rows())
 		get_viewport().set_input_as_handled()
 
 
@@ -228,6 +228,20 @@ func _status_rows() -> Dictionary:
 		["획득 범위", _pct(p.pickup_mult)],
 		["대시 충전", str(p.max_dash_charges())],
 	]}
+
+
+## 왼쪽 아래: 지금 켜진 조합 (두 기술을 모두 들었을 때)
+func _combo_rows() -> Dictionary:
+	var rows := []
+	for c in GameData.COMBO_LIST:
+		var a: String = c.pair[0]
+		var b: String = c.pair[1]
+		if player.weapon_level(a) > 0 and player.weapon_level(b) > 0:
+			var school: String = GameData.WEAPONS[a].get("school", "")
+			rows.append({"name": c.name, "desc": c.desc,
+				"parts": c.parts,
+				"color": GameData.SCHOOLS.get(school, UiStyle.CREAM)})
+	return {"title": "조합  %d" % rows.size(), "rows": rows}
 
 
 ## 오른쪽: 특수 스킬, 기술, 패시브를 아이콘 칸으로. 칸 안 왼쪽 아래에 레벨.
@@ -491,14 +505,19 @@ func _open_next_level_up() -> void:
 var _levelups_rolled := 0
 
 
-## 카드 한 장. label은 예전 한 줄 표기(테스트·로그용), 카드는 name/level/desc를 쓴다.
+## 카드 한 장. label은 예전 한 줄 표기(테스트·로그용), 카드는 name/school/badge/desc를 쓴다.
+## badge는 아이콘 칸 오른쪽 아래 글씨: 새 기술은 "NEW", 레벨업은 "Lv.1▸2".
 ## icon은 res://art/icons/<id>.png 가 있으면 카드 윗칸에 표시된다.
-static func _option(kind: String, id: String, title: String, level_text: String, desc: String, school: String = "") -> Dictionary:
+static func _option(kind: String, id: String, title: String, level_text: String, desc: String, school: String = "", badge: String = "") -> Dictionary:
 	if school != "":
 		level_text = "%s · %s" % [school, level_text]
-	return {"kind": kind, "id": id, "name": title, "level": level_text, "desc": desc, "school": school,
+	return {"kind": kind, "id": id, "name": title, "level": level_text, "desc": desc, "school": school, "badge": badge,
 		"icon": "res://art/icons/%s.png" % (id if id != "" else kind),
 		"label": "%s  %s\n   %s" % [title, level_text, desc.replace("\n", " ")]}
+
+
+static func _lv_badge(lv: int) -> String:
+	return "NEW" if lv == 0 else "Lv.%d▸%d" % [lv, lv + 1]
 
 
 func _roll_options() -> Array:
@@ -513,7 +532,7 @@ func _roll_options() -> Array:
 		var d: Dictionary = GameData.WEAPONS[id]
 		var lv := player.weapon_level(id)
 		if lv == 0 and player.weapons.size() < GameData.MAX_WEAPONS:
-			var o := _option("weapon", id, d.name, "새 기술", d.desc, d.get("school", ""))
+			var o := _option("weapon", id, d.name, "새 기술", d.desc, d.get("school", ""), "NEW")
 			var partners: Array = GameData.COMBOS.get(id, []).filter(func(pid): return player.weapon_level(pid) > 0)
 			if not partners.is_empty():
 				o.combo = "조합: " + ", ".join(partners.map(func(pid): return GameData.WEAPONS[pid].name))
@@ -526,7 +545,7 @@ func _roll_options() -> Array:
 			if lv + 1 == d.max_level and GameData.EVOLUTIONS.has(id):
 				var evo: Dictionary = GameData.EVOLUTIONS[id]
 				desc += "\n\n최대 레벨! %s가 있으면\n보물 상자에서 진화" % GameData.PASSIVES[evo.passive].name
-			var o := _option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", ""))
+			var o := _option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", ""), _lv_badge(lv))
 			o.weight = W.owned_weapon
 			pool.append(o)
 	for id in GameData.PASSIVES:
@@ -535,7 +554,7 @@ func _roll_options() -> Array:
 		if lv == 0 and player.passives.size() >= GameData.MAX_PASSIVES:
 			continue
 		if lv < d.max_level:
-			var o := _option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", ""))
+			var o := _option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", ""), _lv_badge(lv))
 			o.weight = W.owned_passive if lv > 0 else (W.passive_school if schools.has(d.get("school", "")) else 1.0)
 			pool.append(o)
 	# 가중치 뽑기: 키 = randf()^(1/가중치), 큰 순서대로

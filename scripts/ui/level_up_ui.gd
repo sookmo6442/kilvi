@@ -4,7 +4,9 @@ extends CanvasLayer
 ##
 ## 카드 구조 (위 → 아래)
 ##   1. 아이콘 칸: res://art/icons/<id>.png 가 있으면 그 그림을, 없으면 빈 칸을 보여 준다.
-##   2. 설명 칸: 이름, 레벨, (조합 표시), 설명.
+##      오른쪽 아래에 배지 (새 기술 "NEW", 레벨업 "Lv.1▸2").
+##   2. 설명 칸: "갈래:이름" (갈래는 갈래 색), 설명, 단축키 [1]~[3].
+##   조합은 카드에 적지 않고 ESC 화면의 조합 칸에 보여 준다.
 
 signal chosen(option: Dictionary)
 
@@ -12,15 +14,17 @@ const CARD_SIZE := Vector2(180, 248)
 const DESC_FONT_SIZE := 12
 const DESC_WIDTH := 148.0 # 카드 폭 - 테두리·여백
 const ICON_SIZE := 72
+const BADGE_FONT_SIZE := 18
 const CARD_RED := Color(0.62, 0.11, 0.12)
 const CARD_RED_FOCUS := Color(0.78, 0.16, 0.14)
 const INNER := Color(0.1, 0.05, 0.06)
 
 var _cards: Array[Button] = []
 var _icons: Array[TextureRect] = []
+var _badges: Array[Label] = []
+var _schools: Array[Label] = []
+var _colons: Array[Label] = []
 var _names: Array[Label] = []
-var _levels: Array[Label] = []
-var _combos: Array[Label] = []
 var _descs: Array[Label] = []
 var _options: Array = []
 var _title: Label
@@ -97,6 +101,14 @@ func _make_card(i: int) -> Button:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_box.add_child(icon)
 	_icons.append(icon)
+	var badge := _label(UiStyle.ORANGE)
+	badge.add_theme_font_size_override("font_size", BADGE_FONT_SIZE)
+	badge.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.06))
+	badge.add_theme_constant_override("outline_size", 4)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
+	badge.size_flags_vertical = Control.SIZE_SHRINK_END
+	icon_box.add_child(badge)
+	_badges.append(badge)
 
 	# 2. 설명 칸
 	var desc_box := PanelContainer.new()
@@ -109,23 +121,29 @@ func _make_card(i: int) -> Button:
 	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_box.add_child(dv)
 
+	# 이름 줄: [갈래][:][이름]. 갈래가 없으면 이름만.
+	var name_row := HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_theme_constant_override("separation", 0)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(name_row)
+	var school_label := _label(UiStyle.ORANGE)
+	school_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
+	school_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	name_row.add_child(school_label)
+	_schools.append(school_label)
+	var colon := _label(UiStyle.CREAM)
+	colon.text = ":"
+	name_row.add_child(colon)
+	_colons.append(colon)
 	var name_label := _label(UiStyle.CREAM)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(name_label)
+	name_row.add_child(name_label)
 	_names.append(name_label)
 
-	var level_label := _label(UiStyle.ORANGE)
-	level_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(level_label)
-	_levels.append(level_label)
-
-	# 조합 표시: 이미 든 기술과 이어지는 카드에만 뜬다
-	var combo_label := _label(Color(0.5, 1.0, 0.55))
-	combo_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(combo_label)
-	_combos.append(combo_label)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(gap)
 
 	var desc := _label(Color(0.85, 0.82, 0.76))
 	desc.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
@@ -153,11 +171,12 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 			var o: Dictionary = options[i]
 			c.visible = true
 			_names[i].text = o.get("name", o.get("label", ""))
-			_levels[i].text = o.get("level", "")
-			_levels[i].visible = _levels[i].text != ""
-			_levels[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(o.get("school", ""), UiStyle.ORANGE))
-			_combos[i].text = "★ " + o.combo if o.get("combo", "") != "" else ""
-			_combos[i].visible = _combos[i].text != ""
+			var school: String = o.get("school", "")
+			_schools[i].text = school
+			_schools[i].visible = school != ""
+			_colons[i].visible = school != ""
+			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, UiStyle.ORANGE))
+			_badges[i].text = o.get("badge", "")
 			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
 			var path: String = o.get("icon", "")
 			_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null

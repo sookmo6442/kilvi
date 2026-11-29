@@ -9,6 +9,8 @@ var _buttons_box: VBoxContainer
 var _left: PanelContainer
 var _right: PanelContainer
 var _left_box: VBoxContainer
+var _combo: PanelContainer
+var _combo_box: VBoxContainer
 var _right_box: VBoxContainer
 
 const IconTile := preload("res://scripts/ui/icon_tile.gd")
@@ -36,11 +38,23 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 8)
 	center.add_child(row)
 
+	# 왼쪽은 위에 상태, 아래에 조합 칸
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 6)
+	left_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(left_col)
 	_left = _side_panel()
+	_left.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	_left_box = VBoxContainer.new()
 	_left_box.add_theme_constant_override("separation", 4)
 	_left.add_child(_left_box)
-	row.add_child(_left)
+	left_col.add_child(_left)
+	_combo = _side_panel()
+	_combo.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	_combo_box = VBoxContainer.new()
+	_combo_box.add_theme_constant_override("separation", 2)
+	_combo.add_child(_combo_box)
+	left_col.add_child(_combo)
 
 	var panel := PanelContainer.new()
 	var style := UiStyle.box(UiStyle.DARK, UiStyle.CREAM, 1)
@@ -78,8 +92,11 @@ func _ready() -> void:
 ## left: 왼쪽 상태 표. {"title": 글, "rows": [[이름, 값], [] (빈 줄), ...]}. 비어 있으면 숨긴다.
 ## right: 오른쪽 아이콘 목록. [{"title": 글, "tiles": [{"id", "name", "corner", "border"}]}, ...]
 ##        비어 있으면 숨긴다.
-func open(title: String, body: String, buttons: Array, left: Dictionary = {}, right: Array = []) -> void:
+## combos: 왼쪽 아래 조합 칸. {"title": 글, "rows": [{"name", "parts", "desc", "color"}]}. 비어 있으면 숨긴다.
+func open(title: String, body: String, buttons: Array, left: Dictionary = {}, right: Array = [], combos: Dictionary = {}) -> void:
 	_left.visible = not left.is_empty()
+	_combo.visible = not combos.is_empty()
+	_fill_combos(combos)
 	_right.visible = not right.is_empty()
 	_fill_left(left)
 	_fill_right(right)
@@ -142,6 +159,28 @@ func _fill_left(data: Dictionary) -> void:
 		var v := _small_label(r[1] if r.size() > 1 else "")
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
+
+
+func _fill_combos(data: Dictionary) -> void:
+	for c in _combo_box.get_children():
+		c.queue_free()
+	if data.is_empty():
+		return
+	_combo_box.add_child(_small_label(data.title, UiStyle.ORANGE))
+	if data.rows.is_empty():
+		_combo_box.add_child(_small_label("없음 · 짝이 맞는 기술을 같이 들면 켜진다", Color(1, 1, 1, 0.45)))
+		_combo_box.get_child(-1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_combo_box.get_child(-1).custom_minimum_size = Vector2(SIDE_WIDTH - 16, 0)
+	for r in data.rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 4)
+		line.add_child(_small_label("★ " + r.name, r.color))
+		var parts := _small_label(r.parts, Color(1, 1, 1, 0.55))
+		parts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		parts.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(parts)
+		_combo_box.add_child(line)
+		_combo_box.add_child(_small_label("  " + r.desc, Color(0.85, 0.82, 0.76)))
 
 
 func _fill_right(sections: Array) -> void:
