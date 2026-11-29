@@ -575,8 +575,10 @@ func pickup_range() -> float:
 	return base_pickup * pickup_mult
 
 
+var cheat_god := false # 치트 F1: 무적
+
 func take_damage(amount: float) -> void:
-	if is_dead or _invuln > 0.0:
+	if is_dead or _invuln > 0.0 or cheat_god:
 		return
 	if _try_counter():
 		return

@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.5"
+const VERSION := "0.24.6"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -219,6 +219,10 @@ const BOSSES := [
 	{"id": "moon_hunter", "time": 1200.0, "name": "달의 사냥꾼", "hp": 8000.0, "speed": 70.0, "damage": 25.0,
 		"radius": 14.0, "mark_limit": 25, "color": Color(0.9, 0.9, 1.0), "final": true},
 ]
+
+## 테스트용 치트키(F1~F6). 출시 빌드에서는 false로.
+## F1 무적 · F2 레벨업 · F3 다음 보스 · F4 1분 건너뛰기 · F5 특수 스킬 강화 · F6 잡몹 전부 처치
+const CHEATS := true
 
 ## 경험치 보석 획득량 배율
 const XP_MULT := 1.1

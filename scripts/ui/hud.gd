@@ -111,12 +111,20 @@ func _ready() -> void:
 
 	var ver := Label.new()
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	ver.position = Vector2(-60, -24)
-	ver.custom_minimum_size = Vector2(54, 0)
+	ver.position = Vector2(-100, -24)
+	ver.custom_minimum_size = Vector2(94, 0)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ver.modulate = Color(1, 1, 1, 0.4)
 	ver.text = "v" + GameData.VERSION
 	root.add_child(ver)
+
+	_cheat_label = Label.new()
+	_cheat_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_cheat_label.position = Vector2(-200, -40)
+	_cheat_label.custom_minimum_size = Vector2(194, 0)
+	_cheat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cheat_label.modulate = Color(1.0, 0.45, 0.4, 0.9)
+	root.add_child(_cheat_label)
 
 	set_time(0.0)
 	set_kills(0)
@@ -174,6 +182,13 @@ func hide_boss() -> void:
 
 func set_contract(text: String) -> void:
 	_contract_label.text = text
+
+
+var _cheat_label: Label
+
+## 켜진 치트를 오른쪽 아래(버전 위)에 표시
+func set_cheat_text(text: String) -> void:
+	_cheat_label.text = text
 
 
 func flash_message(text: String) -> void:

@@ -204,6 +204,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_settings()
 		get_viewport().set_input_as_handled()
 		return
+	if GameData.CHEATS and event is InputEventKey and event.pressed and not event.echo:
+		if _cheat_key(event.physical_keycode):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("pause") and not _finished and not level_up_ui.visible:
 		if _menu_page == "settings":
 			_open_pause() # 설정에서 ESC는 일시정지로 돌아간다
@@ -216,6 +220,42 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 var _menu_page := "" # "pause" / "settings" / ""
+
+
+## 테스트용 치트키. 처리했으면 true.
+func _cheat_key(key: int) -> bool:
+	if player == null or player.is_dead or _finished or menu.visible or level_up_ui.visible:
+		return false
+	match key:
+		KEY_F1:
+			player.cheat_god = not player.cheat_god
+			hud.flash_message("치트: 무적 " + ("켬" if player.cheat_god else "끔"))
+			hud.set_cheat_text("무적" if player.cheat_god else "")
+		KEY_F2:
+			player.xp = player.xp_needed
+			player.add_xp(0)
+			hud.flash_message("치트: 레벨업")
+		KEY_F3:
+			if _boss != null or _boss_index >= GameData.BOSSES.size():
+				hud.flash_message("치트: 부를 보스가 없다")
+			else:
+				time = maxf(time, GameData.BOSSES[_boss_index].time)
+		KEY_F4:
+			time += 60.0
+			hud.flash_message("치트: 1분 건너뛰기")
+		KEY_F5:
+			if player.skill_level >= GameData.SKILL_MAX_LEVEL:
+				hud.flash_message("치트: 특수 스킬이 이미 최대")
+			else:
+				_upgrade_skill()
+		KEY_F6:
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if not (e is Boss) and not e.dead:
+					e.take_damage(e.hp + 1.0)
+			hud.flash_message("치트: 잡몹 처치")
+		_:
+			return false
+	return true
 
 
 func _open_pause() -> void:
