@@ -12,6 +12,7 @@ signal chosen(option: Dictionary)
 
 const CARD_SIZE := Vector2(180, 248)
 const DESC_FONT_SIZE := 12
+const NAME_FONT_SIZE := 12 # 이름 줄 (갈래·콜론·이름 모두 같은 크기). 갈무리 폰트는 12의 배수가 또렷하다
 const DESC_WIDTH := 140.0 # 카드 폭 - 테두리·여백
 const ICON_SIZE := 72
 const BADGE_FONT_SIZE := 16
@@ -128,15 +129,16 @@ func _make_card(i: int) -> Button:
 	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dv.add_child(name_row)
 	var school_label := _label(UiStyle.ORANGE)
-	school_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	school_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	school_label.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
 	name_row.add_child(school_label)
 	_schools.append(school_label)
 	var colon := _label(UiStyle.CREAM)
 	colon.text = ":"
+	colon.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
 	name_row.add_child(colon)
 	_colons.append(colon)
 	var name_label := _label(UiStyle.CREAM)
+	name_label.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
 	name_row.add_child(name_label)
 	_names.append(name_label)
 
