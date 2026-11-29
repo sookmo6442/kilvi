@@ -144,6 +144,7 @@ func _body_dash_visible() -> bool:
 
 
 func _start_dash() -> void:
+	Sfx.play("dash")
 	dash_charges -= 1
 	if dash_cooldown_left <= 0.0:
 		dash_cooldown_left = dash_cooldown()
@@ -599,6 +600,7 @@ func take_damage(amount: float) -> void:
 	if _try_substitution():
 		return
 	hp = maxf(hp - amount, 0.0)
+	Sfx.play("hurt")
 	_invuln = INVULN_TIME
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0.0:

@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.10"
+const VERSION := "0.25"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -186,9 +186,12 @@ const WAVES := [
 	[300.0, 90, 0.5, 4],
 	[420.0, 110, 0.5, 5],
 	[600.0, 140, 0.5, 6],
-	[900.0, 200, 0.5, 8],
-	[1200.0, 260, 0.5, 10],
+	[900.0, 230, 0.5, 9],
+	[1200.0, 300, 0.5, 12],
 ]
+## 후반 잡몹 체력 추가 성장: LATE_HP_START초부터 LATE_HP_PER초마다 +1배 (main._hp_mult)
+const LATE_HP_START := 600.0
+const LATE_HP_PER := 150.0
 const WAVE_FILL_PER_FRAME := 6 # 최소 마릿수를 채울 때 한 프레임에 최대 몇 마리
 
 ## 잡몹 돌진(잡몹은 탄을 쏘지 않는다. 탄막은 보스만). trigger 거리 안에서 interval초마다
@@ -235,13 +238,13 @@ const MISSIONS := {
 
 ## 보스. time초에 등장. mark_limit만큼 표식이 쌓이면 그로기.
 const BOSSES := [
-	{"id": "big_goblin", "time": 120.0, "name": "큰 도깨비", "hp": 650.0, "speed": 32.0, "damage": 15.0,
+	{"id": "big_goblin", "time": 120.0, "name": "큰 도깨비", "hp": 330.0, "speed": 32.0, "damage": 15.0,
 		"radius": 18.0, "mark_limit": 12, "color": Color(0.85, 0.3, 0.3)},
-	{"id": "gumiho", "time": 420.0, "name": "구미호", "hp": 1500.0, "speed": 42.0, "damage": 18.0,
+	{"id": "gumiho", "time": 420.0, "name": "구미호", "hp": 750.0, "speed": 42.0, "damage": 18.0,
 		"radius": 16.0, "mark_limit": 16, "color": Color(1.0, 0.85, 0.6)},
-	{"id": "great_crow", "time": 720.0, "name": "대까마귀", "hp": 3000.0, "speed": 55.0, "damage": 20.0,
+	{"id": "great_crow", "time": 720.0, "name": "대까마귀", "hp": 1500.0, "speed": 55.0, "damage": 20.0,
 		"radius": 18.0, "mark_limit": 20, "color": Color(0.15, 0.12, 0.2)},
-	{"id": "moon_hunter", "time": 1200.0, "name": "달의 사냥꾼", "hp": 8000.0, "speed": 70.0, "damage": 25.0,
+	{"id": "moon_hunter", "time": 1200.0, "name": "달의 사냥꾼", "hp": 4500.0, "speed": 70.0, "damage": 25.0,
 		"radius": 14.0, "mark_limit": 25, "color": Color(0.9, 0.9, 1.0), "final": true},
 ]
 

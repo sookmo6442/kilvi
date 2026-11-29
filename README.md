@@ -10,6 +10,11 @@
 2. Godot을 열고 **가져오기(Import)** → 이 폴더의 `project.godot`을 선택합니다.
 3. 오른쪽 위 ▶ 버튼(F5)으로 실행합니다.
 
+## 효과음
+
+- `audio/sfx/`: kill(처치), levelup(레벨업), dash(대시), boss(보스 등장), warn(잡몹 돌진 예고), hurt(킬비 피격).
+- 지금 파일은 `tools/make_sfx.py`로 만든 임시 8비트 합성음이다. 직접 만든 소리로 바꾸려면 **같은 이름의 .wav나 .ogg**를 `audio/sfx/`에 넣으면 된다(ogg가 있으면 ogg 우선). 음량과 겹침 간격은 `scripts/sfx.gd`의 `SOUNDS`.
+
 ## 조작
 
 | 동작 | 키보드 | 게임패드 |

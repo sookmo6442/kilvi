@@ -69,6 +69,7 @@ func _ready() -> void:
 	add_child(post_fx)
 	hud = HudScript.new()
 	add_child(hud)
+	add_child(Sfx.new())
 	missions = MissionsScript.new()
 	missions.main = self
 	add_child(missions)
@@ -402,8 +403,9 @@ func _pick_enemy_type() -> String:
 	return "wisp"
 
 
+## 잡몹 체력 배율: 2분마다 +1배, 10분 뒤로는 2.5분마다 +1배가 더 붙는다(후반에 레벨이 높아 너무 쉬워지지 않게)
 func _hp_mult() -> float:
-	return 1.0 + time / 120.0
+	return 1.0 + time / 120.0 + maxf(time - GameData.LATE_HP_START, 0.0) / GameData.LATE_HP_PER
 
 
 ## 보스가 졸개를 부를 때 쓴다.
@@ -432,6 +434,7 @@ func _update_bosses() -> void:
 	world.add_child(b)
 	_boss = b
 	hud.flash_message("%s 출현!" % d.name)
+	Sfx.play("boss")
 	post_fx.execution_flash(0.6)
 
 
@@ -569,6 +572,7 @@ func _hitstop(duration: float) -> void:
 
 
 func _on_enemy_killed(e: Enemy) -> void:
+	Sfx.play("kill")
 	if e.is_boss:
 		_on_boss_killed(e as Boss)
 	if e.is_target:
@@ -610,6 +614,7 @@ func _open_next_level_up() -> void:
 	if player.pending_levelups <= 0 or player.is_dead:
 		return
 	level_up_ui.open(_roll_options())
+	Sfx.play("levelup")
 
 
 var _levelups_rolled := 0

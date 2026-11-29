@@ -157,6 +157,10 @@ func _physics_process(delta: float) -> void:
 					to_player = player.global_position - global_position
 				_charge_dir = to_player.normalized()
 				_windup = d.windup
+				# 화면 안에서 예고할 때만 소리(멀리 있는 적까지 울리면 시끄럽다)
+				var off := (global_position - player.global_position).abs()
+				if off.x < 480.0 and off.y < 270.0:
+					Sfx.play("warn")
 				_windup_len = d.dash_len
 				dir = Vector2.ZERO
 	elif behavior == "charge":
