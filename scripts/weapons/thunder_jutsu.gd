@@ -5,7 +5,7 @@ extends Weapon
 
 const Strike := preload("res://scripts/effects/lightning_strike.gd")
 
-const SCREEN_HALF := Vector2(320, 180)
+const SCREEN_HALF := Vector2(480, 270)
 
 
 func get_cooldown() -> float:

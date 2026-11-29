@@ -25,10 +25,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	layer = 5
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	var root := UiStyle.ui_root(self)
 
 	# 화면 전체 색 덮개(달빛 모래 푸른빛, 정화 부적 번쩍임)와 무피격 테두리
 	_tint = ColorRect.new()

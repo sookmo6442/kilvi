@@ -76,7 +76,7 @@ static func draw_offscreen_arrow(node: Node2D, p: Player, col: Color, sz: float 
 	if p == null:
 		return
 	var off := node.global_position - p.global_position
-	var half := Vector2(300, 160)
+	var half := Vector2(460, 250)
 	if absf(off.x) < half.x + 10 and absf(off.y) < half.y + 10:
 		return
 	var k := minf(half.x / maxf(absf(off.x), 0.01), half.y / maxf(absf(off.y), 0.01))

@@ -26,14 +26,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 
+	var ui := UiStyle.ui_root(self)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.7)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	ui.add_child(dim)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	ui.add_child(center)
 
 	# [왼쪽 상태] [가운데 메뉴] [오른쪽 기술] — 양옆은 일시정지 때만 보인다
 	var row := HBoxContainer.new()
@@ -109,6 +110,7 @@ func _ready() -> void:
 func open(title: String, body: String, buttons: Array, left: Dictionary = {}, right: Array = [], combos: Dictionary = {}) -> void:
 	_left.visible = not left.is_empty()
 	_combo.visible = not combos.is_empty()
+	_left.get_parent().visible = _left.visible or _combo.visible
 	_fill_combos(combos)
 	_right.visible = not right.is_empty()
 	_fill_left(left)

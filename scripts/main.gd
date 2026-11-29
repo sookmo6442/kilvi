@@ -16,7 +16,7 @@ const MissionsScript := preload("res://scripts/missions.gd")
 const SEP_CELL := 16.0
 const RING_WAVES := [[35.0, "wisp"], [90.0, "wisp"], [180.0, "bat"], [300.0, "bat"], [540.0, "fox"], [840.0, "imp"], [1080.0, "ninja"]]
 
-const BASE_SIZE := Vector2i(640, 360) # 게임 화면 해상도 (project.godot과 같게)
+const BASE_SIZE := Vector2i(960, 540) # 게임 화면 해상도 (project.godot과 같게). Full HD = 2배
 
 ## 다시 하기를 눌러도 지난번 고른 스킬에 커서를 둔다
 static var last_skill := "flash"
@@ -146,8 +146,8 @@ func _separate_enemies() -> void:
 		e.separation = push * 12.0
 
 
-## 창 크기: 화면은 640×360을 정수배로 키워서 그린다(도트가 고르게 보이도록).
-## 창으로 띄울 때보다 전체 화면이 더 큰 배수가 되면(1080p 모니터 = 3배) 전체 화면으로 시작한다.
+## 창 크기: 화면은 960×540을 정수배로 키워서 그린다(도트가 고르게 보이도록).
+## 창으로 띄울 때보다 전체 화면이 더 큰 배수가 되면(1080p 모니터 = 2배) 전체 화면으로 시작한다.
 ## 아니면 모니터에 들어가는 가장 큰 배수 크기의 창으로 가운데에 띄운다. F11로 전환.
 static var _window_fitted := false
 
@@ -186,7 +186,7 @@ func _toggle_fullscreen() -> void:
 	if _is_embedded():
 		return # 에디터 Game 탭 안에서는 전체 화면이 안 된다
 	var win := get_window()
-	if win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+	if _is_fullscreen():
 		win.mode = Window.MODE_WINDOWED
 		var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 		_set_windowed(maxi(1, mini(usable.size.x / BASE_SIZE.x, (usable.size.y - 40) / BASE_SIZE.y)), usable)
@@ -197,14 +197,42 @@ func _toggle_fullscreen() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		_toggle_fullscreen()
+		if _menu_page == "settings":
+			_open_settings()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause") and not _finished and not level_up_ui.visible:
-		if menu.visible:
+		if _menu_page == "settings":
+			_open_pause() # 설정에서 ESC는 일시정지로 돌아간다
+		elif menu.visible:
 			menu.close()
+			_menu_page = ""
 		else:
-			menu.open("일시정지", "F11  전체 화면 전환", [["resume", "계속하기"], ["restart", "처음부터"], ["quit", "게임 종료"]], _status_rows(), _skill_sections(), _combo_rows())
+			_open_pause()
 		get_viewport().set_input_as_handled()
+
+
+var _menu_page := "" # "pause" / "settings" / ""
+
+
+func _open_pause() -> void:
+	_menu_page = "pause"
+	menu.open("일시정지", "", [["resume", "계속하기"], ["settings", "설정"], ["restart", "처음부터"], ["quit", "게임 종료"]], _status_rows(), _skill_sections(), _combo_rows())
+
+
+## 설정창. 지금은 화면 모드만. 고른 쪽 앞에 ●.
+func _open_settings() -> void:
+	_menu_page = "settings"
+	var full := _is_fullscreen()
+	menu.open("설정", "화면 모드  (F11로도 전환)", [
+		["mode_window", ("● " if not full else "○ ") + "창 모드"],
+		["mode_full", ("● " if full else "○ ") + "전체 화면"],
+		["back", "뒤로"]])
+
+
+func _is_fullscreen() -> bool:
+	var m := get_window().mode
+	return m == Window.MODE_FULLSCREEN or m == Window.MODE_EXCLUSIVE_FULLSCREEN
 
 
 # --- 일시정지 양옆 정보 -------------------------------------------------
@@ -301,7 +329,7 @@ func _update_spawns(delta: float) -> void:
 		_ring_index += 1
 		hud.flash_message("포위당했다!")
 		for i in 32:
-			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / 32.0) * 220.0)
+			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / 32.0) * 300.0)
 
 
 func _pick_enemy_type() -> String:
@@ -344,7 +372,7 @@ func _update_bosses() -> void:
 	_boss_index += 1
 	var b: Boss = BossScript.new()
 	b.setup_boss(d, player, 1.0 + time / 600.0)
-	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * 260.0
+	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * 360.0
 	b.killed.connect(_on_enemy_killed)
 	b.staggered.connect(_on_boss_staggered)
 	world.add_child(b)
@@ -377,7 +405,7 @@ func _on_boss_killed(b: Boss) -> void:
 
 
 func _random_edge_position() -> Vector2:
-	return player.global_position + Vector2.from_angle(randf() * TAU) * randf_range(370.0, 420.0)
+	return player.global_position + Vector2.from_angle(randf() * TAU) * randf_range(570.0, 620.0)
 
 
 func _spawn_enemy(id: String, pos: Vector2) -> void:
@@ -611,6 +639,15 @@ func _on_menu_button(id: String) -> void:
 	match id:
 		"resume":
 			menu.close()
+			_menu_page = ""
+		"settings":
+			_open_settings()
+		"back":
+			_open_pause()
+		"mode_window", "mode_full":
+			if (id == "mode_full") != _is_fullscreen():
+				_toggle_fullscreen()
+			_open_settings()
 		"restart":
 			get_tree().paused = false
 			Engine.time_scale = 1.0

@@ -111,7 +111,7 @@ art/icons/                레벨업 카드 아이콘 (파일 이름은 art/icons
 2. `scripts/player.gd`의 `_ready()`에서 `KilviVisual` 대신 `AnimatedSprite2D`를 만들고 SpriteFrames에 애니메이션(idle, run, hit, dash, death)을 등록합니다.
 3. 첫 스프라이트가 나오면 이 작업은 Claude가 해 드릴 수 있습니다.
 
-기준 해상도는 640×360이고, 창 크기는 1280×720(정수 배율 확대)입니다. 크기 목록은 설계 문서의 "스프라이트 아트 목록"을 참고하세요.
+기준 해상도는 960×540이고, Full HD(1920×1080)에서 2배로 정수 확대됩니다. UI는 640×360 기준으로 만들어 1.5배로 키웁니다(`UiStyle.UI_SCALE`). 크기 목록은 설계 문서의 "스프라이트 아트 목록"을 참고하세요.
 
 ## 폰트 라이선스
 
