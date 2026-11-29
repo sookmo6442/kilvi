@@ -527,7 +527,8 @@ func _on_leveled_up() -> void:
 func _open_next_level_up() -> void:
 	if player.pending_levelups <= 0 or player.is_dead:
 		return
-	level_up_ui.open(_roll_options())
+	var first := _levelups_rolled == 0
+	level_up_ui.open(_roll_options(), "갈래를 골라라!" if first else "레벨 업!")
 
 
 var _levelups_rolled := 0
@@ -548,7 +549,27 @@ static func _lv_badge(lv: int) -> String:
 	return "NEW" if lv == 0 else "Lv.%d▸%d" % [lv, lv + 1]
 
 
+## 첫 레벨업: 체술·비술·인술에서 아직 없는 기술을 하나씩 뽑아 3장
+func _first_pick_options() -> Array:
+	var options := []
+	for school in GameData.FIRST_PICK_SCHOOLS:
+		var ids := []
+		for id in GameData.WEAPONS:
+			if id != "kunai" and GameData.WEAPONS[id].get("school", "") == school and player.weapon_level(id) == 0:
+				ids.append(id)
+		if not ids.is_empty():
+			var id: String = ids[randi() % ids.size()]
+			var d: Dictionary = GameData.WEAPONS[id]
+			options.append(_option("weapon", id, d.name, "새 기술", d.desc, school, "NEW"))
+	return options
+
+
 func _roll_options() -> Array:
+	if _levelups_rolled == 0:
+		_levelups_rolled += 1
+		var first := _first_pick_options()
+		if first.size() == 3:
+			return first
 	# 이미 든 기술의 갈래(시작 쿠나이 제외)와 조합 짝을 보고 카드마다 가중치를 매긴다
 	var schools := {}
 	for wid in player.weapons:
@@ -589,13 +610,6 @@ func _roll_options() -> Array:
 	for o in pool:
 		o.key = pow(randf(), 1.0 / o.get("weight", 1.0))
 	pool.sort_custom(func(x, y): return x.key > y.key)
-	# 첫 레벨업에는 기폭수리검이 꼭 나온다
-	if _levelups_rolled == 0:
-		for i in pool.size():
-			if pool[i].kind == "weapon" and pool[i].id == GameData.EARLY_WEAPON:
-				var early = pool.pop_at(i)
-				pool.insert(randi() % mini(3, pool.size() + 1), early)
-				break
 	_levelups_rolled += 1
 	var options := pool.slice(0, 3)
 	if options.is_empty():

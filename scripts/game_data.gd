@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.22.4"
+const VERSION := "0.22.5"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -61,8 +61,8 @@ const CARD_WEIGHT := {
 	"passive_school": 1.5, # 이미 든 기술과 같은 갈래의 새 패시브
 }
 
-## 첫 레벨업에 반드시 나오는 무기
-const EARLY_WEAPON := "bomb"
+## 첫 레벨업: 갈래마다 새 기술 하나씩(무작위) 3장을 보여 주고 하나를 고른다. 시작 무기는 쿠나이.
+const FIRST_PICK_SCHOOLS := ["체술", "비술", "인술"]
 
 const PASSIVES := {
 	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
