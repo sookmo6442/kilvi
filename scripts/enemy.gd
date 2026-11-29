@@ -41,6 +41,12 @@ var _t := 0.0
 var _charge_timer := 0.0
 var _charge_dir := Vector2.ZERO
 var _charging := 0.0
+## 예고 후 돌진(까마귀 급강하, 닌자 순보). 예고 중에는 멈춰서 돌진 방향에 붉은 선을 그린다.
+var _windup := 0.0
+var _windup_len := 0.0 # 예고선 길이(px)
+var _rush_left := 0.0
+var _rush_speed := 0.0
+var _recover := 0.0 # 돌진 뒤 잠깐 물러나는 시간(까마귀)
 
 
 func setup(id: String, p: Player, hp_mult: float, target: bool = false, target_time: float = 30.0) -> void:
@@ -112,27 +118,47 @@ func _physics_process(delta: float) -> void:
 	if behavior == "swarm":
 		# 박쥐: 지그재그로 날아든다
 		dir = dir.rotated(sin(_t * 6.0) * 0.7)
-	elif behavior == "ninja":
-		# 그림자 닌자: 가끔 킬비 쪽으로 순간이동하고 쿠나이를 던진다
-		_charge_timer -= delta
-		if _charge_timer <= 0.0 and not player.is_stealthed():
-			_charge_timer = randf_range(2.5, 3.5)
-			if dist > 90.0:
-				var puff := preload("res://scripts/effects/smoke_puff.gd").new()
-				puff.position = global_position
-				get_parent().add_child(puff)
-				position += dir * minf(70.0, dist - 50.0)
-			EnemyBullet.fire(get_parent(), global_position, to_player.normalized() * 140.0, damage * 0.7, player, Color(0.7, 0.7, 0.8))
-	elif behavior == "ranged":
-		# 140px 거리를 유지하며 깃털을 쏜다
-		if dist < 110.0:
-			dir = -dir
-		elif dist < 160.0:
-			dir = dir.orthogonal() * (1.0 if int(_t / 3.0) % 2 == 0 else -1.0)
-		_charge_timer -= delta
-		if _charge_timer <= 0.0 and dist < 260.0 and not player.is_stealthed():
-			_charge_timer = randf_range(2.2, 3.0)
-			EnemyBullet.fire(get_parent(), global_position, to_player.normalized() * 120.0, damage, player, Color(0.3, 0.3, 0.4))
+	elif behavior == "ninja" or behavior == "swoop":
+		# 예고 → 돌진. 잡몹은 탄을 쏘지 않는다(탄막은 보스만).
+		if _windup > 0.0:
+			_windup -= delta
+			dir = Vector2.ZERO
+			queue_redraw()
+			if _windup <= 0.0:
+				var d: Dictionary = GameData.ENEMY_DASH[behavior]
+				_rush_left = d.dash_time
+				_rush_speed = d.dash_len / d.dash_time
+		elif _rush_left > 0.0:
+			_rush_left -= delta
+			dir = _charge_dir
+			spd = _rush_speed
+			if _rush_left <= 0.0:
+				_recover = GameData.ENEMY_DASH[behavior].recover
+		elif _recover > 0.0:
+			_recover -= delta
+			dir = -dir # 돌진 뒤 잠깐 물러난다
+		else:
+			if behavior == "swoop":
+				# 까마귀: 140px쯤 거리를 두고 빙빙 돈다
+				if dist < 110.0:
+					dir = -dir
+				elif dist < 170.0:
+					dir = dir.orthogonal() * (1.0 if int(_t / 3.0) % 2 == 0 else -1.0)
+			_charge_timer -= delta
+			var d: Dictionary = GameData.ENEMY_DASH[behavior]
+			if _charge_timer <= 0.0 and dist < d.trigger and not player.is_stealthed():
+				_charge_timer = randf_range(d.interval[0], d.interval[1])
+				if behavior == "ninja" and dist > 110.0:
+					# 그림자 닌자: 연기와 함께 킬비 가까이로 순간이동한 뒤 벤다
+					var puff := preload("res://scripts/effects/smoke_puff.gd").new()
+					puff.position = global_position
+					get_parent().add_child(puff)
+					position += to_player.normalized() * (dist - 90.0)
+					to_player = player.global_position - global_position
+				_charge_dir = to_player.normalized()
+				_windup = d.windup
+				_windup_len = d.dash_len
+				dir = Vector2.ZERO
 	elif behavior == "charge":
 		_charge_timer -= delta
 		if _charging > 0.0:
@@ -146,6 +172,8 @@ func _physics_process(delta: float) -> void:
 
 	if root_left > 0.0 or stun_left > 0.0:
 		spd = 0.0 # 덩굴에 묶이거나 기절해서 제자리
+		_windup = 0.0
+		_rush_left = 0.0
 	position += dir * spd * delta + _knock * delta + separation * delta
 	separation = Vector2.ZERO
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
@@ -259,6 +287,14 @@ func _escape() -> void:
 
 func _draw() -> void:
 	_draw_marks()
+	if _windup > 0.0:
+		# 돌진 예고선: 돌진할 길을 붉게 보여 준다(몸의 좌우 반전과 크기를 되돌려서)
+		var local := _charge_dir * _windup_len
+		local.x *= signf(scale.x) if scale.x != 0.0 else 1.0
+		local /= size_mult
+		var blink := 0.35 + 0.35 * sin(_t * 30.0)
+		draw_line(Vector2.ZERO, local, Color(1.0, 0.2, 0.15, blink), 2.0)
+		draw_circle(local, 3.0, Color(1.0, 0.2, 0.15, blink))
 	var c := Color.WHITE if _flash > 0.0 else color
 	if type_id == "wisp":
 		draw_circle(Vector2.ZERO, radius, c)
@@ -286,12 +322,13 @@ func _draw() -> void:
 		draw_line(Vector2(-radius, -2), Vector2(-radius - 6, 0 + sin(_t * 9.0) * 2.0), Color(0.6, 0.1, 0.1), 1.0)
 		draw_rect(Rect2(2, -1, 3, 1), Color(1.0, 0.25, 0.2))
 	elif type_id == "crow":
-		# 까마귀 궁수: 검은 몸 + 부리 + 활
+		# 급강하 까마귀: 검은 몸 + 부리 + 펼친 날개(급강하 중엔 접는다)
 		draw_circle(Vector2.ZERO, radius, c)
 		draw_colored_polygon(PackedVector2Array([Vector2(5, -3), Vector2(12, -1), Vector2(5, 1)]), Color(1.0, 0.75, 0.2))
-		draw_colored_polygon(PackedVector2Array([Vector2(-6, -2), Vector2(-14, -8), Vector2(-12, 2)]), c)
+		var wing := 0.3 if _rush_left > 0.0 else 1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-4, -2), Vector2(-12, -10 * wing), Vector2(-14, 1)]), c)
+		draw_colored_polygon(PackedVector2Array([Vector2(-2, 2), Vector2(-10, 9 * wing), Vector2(-13, 3)]), c)
 		draw_circle(Vector2(3, -3), 1.5, Color(1.0, 0.3, 0.2))
-		draw_arc(Vector2(-2, 2), 8.0, -1.0, 1.0, 8, Color(0.6, 0.45, 0.25), 1.0)
 	elif type_id == "turtle":
 		# 돌 거북: 등껍질 + 머리
 		draw_circle(Vector2(9, 2), 4.0, Color(0.45, 0.5, 0.42))

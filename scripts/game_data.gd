@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.9"
+const VERSION := "0.24.10"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -162,8 +162,8 @@ const ENEMIES := {
 		"color": Color(0.55, 0.8, 1.0), "behavior": "chase"},
 	"fox": {"name": "여우 자객", "hp": 14.0, "speed": 66.0, "damage": 8.0, "radius": 9.0, "xp": 2,
 		"color": Color(0.95, 0.5, 0.2), "behavior": "charge"},
-	"crow": {"name": "까마귀 궁수", "hp": 12.0, "speed": 54.0, "damage": 6.0, "radius": 8.0, "xp": 3,
-		"color": Color(0.2, 0.2, 0.28), "behavior": "ranged"},
+	"crow": {"name": "급강하 까마귀", "hp": 12.0, "speed": 54.0, "damage": 6.0, "radius": 8.0, "xp": 3,
+		"color": Color(0.2, 0.2, 0.28), "behavior": "swoop"},
 	"turtle": {"name": "돌 거북", "hp": 70.0, "speed": 30.0, "damage": 12.0, "radius": 12.0, "xp": 6,
 		"color": Color(0.5, 0.55, 0.5), "behavior": "tank"},
 	"bat": {"name": "박쥐", "hp": 6.0, "speed": 100.0, "damage": 5.0, "radius": 6.0, "xp": 2,
@@ -190,6 +190,13 @@ const WAVES := [
 	[1200.0, 260, 0.5, 10],
 ]
 const WAVE_FILL_PER_FRAME := 6 # 최소 마릿수를 채울 때 한 프레임에 최대 몇 마리
+
+## 잡몹 돌진(잡몹은 탄을 쏘지 않는다. 탄막은 보스만). trigger 거리 안에서 interval초마다
+## windup초 동안 멈춰 붉은 예고선을 보여 준 뒤 dash_len px를 dash_time초에 돌진, recover초 물러난다.
+const ENEMY_DASH := {
+	"swoop": {"trigger": 240.0, "interval": [2.6, 3.4], "windup": 0.55, "dash_len": 230.0, "dash_time": 0.45, "recover": 0.7},
+	"ninja": {"trigger": 320.0, "interval": [2.8, 3.6], "windup": 0.35, "dash_len": 150.0, "dash_time": 0.18, "recover": 0.3},
+}
 
 ## 시간대별 등장 비율. [시작 초, {적: 가중치}] — 해당 시각 이후 가장 마지막 항목을 쓴다.
 const SPAWN_TABLE := [

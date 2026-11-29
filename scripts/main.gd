@@ -626,8 +626,15 @@ static func _option(kind: String, id: String, title: String, level_text: String,
 		"label": "%s  %s\n   %s" % [title, level_text, desc.replace("\n", " ")]}
 
 
-static func _lv_badge(lv: int) -> String:
-	return "NEW" if lv == 0 else "Lv.%d▸%d" % [lv, lv + 1]
+## 카드 배지: 새 기술은 NEW, 마지막 레벨로 올리면 Lv.7▸MAX
+static func _lv_badge(lv: int, max_level: int = 99) -> String:
+	if lv == 0:
+		return "NEW"
+	return "Lv.%d▸%s" % [lv, "MAX" if lv + 1 >= max_level else str(lv + 1)]
+
+
+static func _lv_text(prefix: String, lv: int, max_level: int) -> String:
+	return "%sLv %d → %s" % [prefix, lv, "MAX" if lv + 1 >= max_level else str(lv + 1)]
 
 
 ## 첫 레벨업: 체술·비술·인술에서 아직 없는 기술을 하나씩 뽑아 3장 (화면은 보통 레벨업과 같다)
@@ -677,7 +684,7 @@ func _roll_options() -> Array:
 			if lv + 1 == d.max_level and GameData.EVOLUTIONS.has(id):
 				var evo: Dictionary = GameData.EVOLUTIONS[id]
 				desc += "\n\n최대 레벨! %s가 있으면\n보물 상자에서 진화" % GameData.PASSIVES[evo.passive].name
-			var o := _option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", ""), _lv_badge(lv))
+			var o := _option("weapon", id, d.name, _lv_text("", lv, d.max_level), desc, d.get("school", ""), _lv_badge(lv, d.max_level))
 			o.weight = W.owned_weapon
 			pool.append(o)
 	for id in GameData.PASSIVES:
@@ -686,7 +693,7 @@ func _roll_options() -> Array:
 		if lv == 0 and player.passives.size() >= GameData.MAX_PASSIVES:
 			continue
 		if lv < d.max_level:
-			var o := _option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", ""), _lv_badge(lv))
+			var o := _option("passive", id, d.name, _lv_text("패시브 ", lv, d.max_level), d.desc, d.get("school", ""), _lv_badge(lv, d.max_level))
 			o.weight = W.owned_passive if lv > 0 else (W.passive_school if schools.has(d.get("school", "")) else 1.0)
 			pool.append(o)
 	# 가중치 뽑기: 키 = randf()^(1/가중치), 큰 순서대로
