@@ -306,8 +306,8 @@ func _skill_sections() -> Array:
 # --- 스폰 ---------------------------------------------------------------
 
 func _update_spawns(delta: float) -> void:
-	# 초당 스폰 수: 시작 3마리 → 10분 약 20마리 → 20분 약 37마리. 보스전에는 절반.
-	var rate := 3.0 + time / 35.0
+	# 초당 스폰 수: 시작 2.2마리 → 1분 4마리 → 10분 약 20마리 → 20분 약 39마리. 보스전에는 절반.
+	var rate := 2.2 + time / 33.0
 	if _boss != null:
 		rate *= 0.5
 	_spawn_acc += rate * delta
@@ -328,8 +328,9 @@ func _update_spawns(delta: float) -> void:
 		var id: String = RING_WAVES[_ring_index][1]
 		_ring_index += 1
 		hud.flash_message("포위당했다!")
-		for i in 32:
-			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / 32.0) * 300.0)
+		var n := 20 if time < 120.0 else 32 # 초반 포위는 조금 성기게
+		for i in n:
+			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / float(n)) * 300.0)
 
 
 func _pick_enemy_type() -> String:

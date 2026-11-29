@@ -28,6 +28,7 @@ static func fire(parent: Node, pos: Vector2, vel: Vector2, dmg: float, p: Player
 
 
 func _ready() -> void:
+	add_to_group("enemy_bullets") # 받아치기가 지운다
 	z_index = 2
 	rotation = velocity.angle()
 

@@ -13,6 +13,7 @@
 | gale.png | 질풍 (체술) |
 | burst.png | 잔영 폭발 (체술) |
 | clone.png | 그림자 분신 (체술) |
+| counter.png | 받아치기 (체술) |
 | fire.png | 화둔 (인술) |
 | water.png | 수둔 (인술) |
 | thunder.png | 뇌둔 (인술) |

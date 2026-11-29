@@ -18,6 +18,7 @@ const WEAPON_SCRIPTS := {
 	"gale": preload("res://scripts/weapons/body_tech.gd"),
 	"burst": preload("res://scripts/weapons/body_tech.gd"),
 	"clone": preload("res://scripts/weapons/body_tech.gd"),
+	"counter": preload("res://scripts/weapons/body_tech.gd"),
 	"fire": preload("res://scripts/weapons/fire_jutsu.gd"),
 	"water": preload("res://scripts/weapons/water_jutsu.gd"),
 	"thunder": preload("res://scripts/weapons/thunder_jutsu.gd"),
@@ -97,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
 	_invuln = maxf(_invuln - delta, 0.0)
+	counter_cd_left = maxf(counter_cd_left - delta, 0.0)
 	_recharge_dash(delta)
 	skill_cooldown_left = maxf(skill_cooldown_left - delta, 0.0)
 	if stealth_left > 0.0:
@@ -141,7 +143,7 @@ func _body_dash_visible() -> bool:
 func _start_dash() -> void:
 	dash_charges -= 1
 	if dash_cooldown_left <= 0.0:
-		dash_cooldown_left = DASH_COOLDOWN
+		dash_cooldown_left = dash_cooldown()
 	_dash_dir = facing
 	# 질풍 레벨이 오를수록 더 멀리 간다(시간은 조금만 늘려 더 빨라 보이게)
 	var mult := _body_tech("gale", "dash_mult") if weapon_level("gale") > 0 else 1.0
@@ -178,6 +180,14 @@ var _clone_ready := false # 이번 대시에서 분신을 아직 안 남겼다
 var _double_grace := 0.0
 
 
+## 체술 숙련: 체술 기술을 키울수록 대시가 빨리 찬다
+func dash_cooldown() -> float:
+	var lv := 0
+	for id in GameData.BODY_TECHS:
+		lv += weapon_level(id)
+	return DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)
+
+
 func max_dash_charges() -> int:
 	var lv := weapon_level("gale")
 	return 1 + (1 if lv >= 3 else 0) + (1 if lv >= 6 else 0)
@@ -192,7 +202,7 @@ func _recharge_dash(delta: float) -> void:
 	dash_cooldown_left -= delta
 	if dash_cooldown_left <= 0.0:
 		dash_charges += 1
-		dash_cooldown_left = DASH_COOLDOWN if dash_charges < cap else 0.0
+		dash_cooldown_left = dash_cooldown() if dash_charges < cap else 0.0
 
 
 func _body_tech(id: String, key: String) -> float:
@@ -306,6 +316,73 @@ func _try_clone() -> void:
 	_spawn_puff(_dash_start)
 
 
+# --- 체술: 받아치기 ----------------------------------------------------
+# 맞는 순간 피해를 막고 주위를 한 바퀴 벤다. 쿨타임마다 한 번. 다른 체술과 조합:
+#   질풍: 대시가 바로 찬다 / 잔영 폭발: 받아친 자리가 터진다 / 그림자 분신: 받아친 자리에 분신.
+var counter_cd_left := 0.0
+
+
+func counter_ready() -> bool:
+	return weapon_level("counter") > 0 and counter_cd_left <= 0.0
+
+
+func _try_counter() -> bool:
+	if not counter_ready() or world == null:
+		return false
+	var lv := weapon_level("counter")
+	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown"))
+	_invuln = maxf(_invuln, 0.5 if lv < 4 else 0.8)
+	var r := _body_tech("counter", "radius") * area
+	var dmg := _body_tech("counter", "damage") * might
+	# 한 바퀴 베기: 흰 칼자국 두 겹
+	for k in 2:
+		var fx: Node2D = SlashArc.new()
+		fx.position = position
+		fx.radius = r * (1.0 if k == 0 else 0.7)
+		fx.start_angle = facing.angle() + PI * k
+		fx.sweep = TAU * (1.0 if k == 0 else -1.0)
+		fx.duration = 0.12
+		fx.color = Color(1.0, 0.95, 0.8) if k == 0 else Color(1.0, 0.7, 0.3)
+		world.add_child(fx)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var enemy := e as Enemy
+		if enemy == null or enemy.dead:
+			continue
+		var to := enemy.global_position - position
+		if to.length() <= r + enemy.radius * enemy.size_mult:
+			enemy.take_damage(dmg, to.normalized() * 220.0)
+			if not enemy.dead:
+				enemy.add_mark()
+	# 5레벨부터 주변 적 탄을 지운다
+	if lv >= 5:
+		for b in get_tree().get_nodes_in_group("enemy_bullets"):
+			if b.global_position.distance_to(position) < r * 1.6:
+				b.queue_free()
+	# 조합
+	if weapon_level("gale") > 0:
+		dash_charges = mini(dash_charges + 1, max_dash_charges())
+	if weapon_level("burst") > 0:
+		var chain: Node2D = BurstChain.new()
+		chain.damage = _body_tech("burst", "damage") * might
+		chain.points.append(position)
+		chain.delays.append(0.08)
+		chain.radii.append(_body_tech("burst", "radius") * area)
+		world.add_child(chain)
+	if weapon_level("clone") > 0:
+		var c: Node2D = ShadowClone.new()
+		c.player = self
+		c.position = position
+		c.facing_x = signf(_visual.scale.x)
+		c.life = _body_tech("clone", "life")
+		c.radius = _body_tech("clone", "radius") * area
+		c.damage = _body_tech("clone", "damage") * might
+		world.add_child(c)
+	var m := get_tree().current_scene
+	if m and m.has_method("_hitstop"):
+		m._hitstop(0.06)
+	return true
+
+
 func _spawn_puff(at: Vector2) -> void:
 	if world:
 		var puff := preload("res://scripts/effects/smoke_puff.gd").new()
@@ -407,6 +484,8 @@ func pickup_range() -> float:
 
 func take_damage(amount: float) -> void:
 	if is_dead or _invuln > 0.0:
+		return
+	if _try_counter():
 		return
 	if _try_substitution():
 		return

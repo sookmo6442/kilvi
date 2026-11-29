@@ -42,7 +42,7 @@ func _draw() -> void:
 	# 대시: 칸마다 충전 상태
 	var cap: int = p.max_dash_charges()
 	var charges: int = p.dash_charges
-	var progress := 1.0 - clampf(p.dash_cooldown_left / p.DASH_COOLDOWN, 0.0, 1.0)
+	var progress := 1.0 - clampf(p.dash_cooldown_left / p.dash_cooldown(), 0.0, 1.0)
 	var y := Y + HP_H + GAP
 	var seg_gap := 1.0 if cap > 1 else 0.0
 	var seg_w := (WIDTH - seg_gap * (cap - 1)) / cap
@@ -52,3 +52,19 @@ func _draw() -> void:
 		var fill := 1.0 if i < charges else (progress if i == charges else 0.0)
 		if fill > 0.0:
 			draw_rect(Rect2(sx, y, roundf(seg_w * fill), DASH_H), DASH_COLOR if i < charges else DASH_COLOR.darkened(0.25))
+
+	# 받아치기: 바 오른쪽 작은 방패. 준비되면 밝게 빛나고, 쿨타임 중에는 아래부터 차오른다.
+	if p.weapon_level("counter") > 0:
+		var c := Vector2(x + WIDTH + 5.0, Y + 2.5)
+		var shield := PackedVector2Array([c + Vector2(-3, -3), c + Vector2(3, -3), c + Vector2(3, 0), c + Vector2(0, 3), c + Vector2(-3, 0)])
+		draw_colored_polygon(shield, BG)
+		var lv: int = p.weapon_level("counter")
+		var total := maxf(2.5, GameData.TECH.counter.cooldown + GameData.TECH.counter.cooldown_lv * (lv - 1))
+		var k := 1.0 - clampf(p.counter_cd_left / total, 0.0, 1.0)
+		if k >= 1.0:
+			var glow := 0.75 + 0.25 * sin(_t * 6.0)
+			draw_colored_polygon(shield, Color(1.0, 0.85, 0.45, glow))
+		else:
+			draw_rect(Rect2(c.x - 2, c.y + 2 - 4.0 * k, 4, 4.0 * k), Color(0.6, 0.45, 0.2))
+		shield.append(shield[0])
+		draw_polyline(shield, Color(1, 1, 1, 0.6), 1.0)

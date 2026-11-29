@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.22.6"
+const VERSION := "0.23"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -24,6 +24,7 @@ const WEAPONS := {
 	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
 	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 4·7레벨에는 지나온 잔영도 차례로 터진다.", "max_level": 8},
 	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
+	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
 	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
 	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다.", "max_level": 8},
 	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다.", "max_level": 8},
@@ -37,9 +38,10 @@ const COMBOS := {
 	"thunder": ["water"],
 	"wood": ["water", "fire"],
 	"fire": ["wood"],
-	"gale": ["burst", "clone"],
-	"burst": ["gale", "clone"],
-	"clone": ["gale", "burst"],
+	"gale": ["burst", "clone", "counter"],
+	"burst": ["gale", "clone", "counter"],
+	"clone": ["gale", "burst", "counter"],
+	"counter": ["gale", "burst", "clone"],
 }
 
 ## ESC 화면의 조합 칸에 보이는 이름과 효과. 두 기술을 모두 들면 켜진다.
@@ -50,6 +52,9 @@ const COMBO_LIST := [
 	{"name": "베고 터뜨리기", "parts": "질풍+잔영", "pair": ["gale", "burst"], "desc": "벤 길 끝이 터짐"},
 	{"name": "끌어 베기", "parts": "질풍+분신", "pair": ["gale", "clone"], "desc": "분신이 모은 적을 벰"},
 	{"name": "이중 폭발", "parts": "잔영+분신", "pair": ["burst", "clone"], "desc": "출발점·도착점이 터짐"},
+	{"name": "반격 질주", "parts": "받아치기+질풍", "pair": ["counter", "gale"], "desc": "받아치면 대시가 바로 참"},
+	{"name": "반격 폭발", "parts": "받아치기+잔영", "pair": ["counter", "burst"], "desc": "받아친 자리가 터짐"},
+	{"name": "반격 분신", "parts": "받아치기+분신", "pair": ["counter", "clone"], "desc": "받아친 자리에 분신"},
 ]
 
 ## 레벨업 카드 가중치. 기본 1에서 아래 배율을 곱한다.
@@ -64,6 +69,11 @@ const CARD_WEIGHT := {
 ## 첫 레벨업: 갈래마다 새 기술 하나씩(무작위) 3장을 보여 주고 하나를 고른다. 시작 무기는 쿠나이.
 const FIRST_PICK_SCHOOLS := ["체술", "비술", "인술"]
 
+## 체술 숙련: 체술 기술 레벨 합 1마다 대시 쿨타임 -DASH_CD_PER_BODY_LV초 (최대 -DASH_CD_MAX_CUT초)
+const DASH_CD_PER_BODY_LV := 0.05
+const DASH_CD_MAX_CUT := 1.0
+const BODY_TECHS := ["gale", "burst", "clone", "counter"]
+
 const PASSIVES := {
 	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
 	"fur": {"name": "검은 털", "school": "체술", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다. (표창 진화 재료)", "max_level": 5},
@@ -75,9 +85,11 @@ const PASSIVES := {
 
 ## 체술·인술 수치. 레벨 l에서 값 = base + per_level * (l - 1)
 const TECH := {
-	"gale": {"damage": 16.0, "damage_lv": 6.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 26.0, "crescent_lv": 2.0},
-	"burst": {"damage": 24.0, "damage_lv": 8.0, "radius": 34.0, "radius_lv": 3.0},
-	"clone": {"damage": 30.0, "damage_lv": 10.0, "radius": 46.0, "radius_lv": 4.0, "life": 1.0, "life_lv": 0.1},
+	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0, "crescent_lv": 3.0},
+	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0, "radius_lv": 4.0},
+	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "radius_lv": 4.0, "life": 1.0, "life_lv": 0.1},
+	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
+	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "radius_lv": 3.0, "cooldown": 7.0, "cooldown_lv": -0.4},
 	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "blast_lv": 2.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
 	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "radius_lv": 1.5, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
