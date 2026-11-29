@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## 레벨업(과 특수 스킬 선택) 3지선다 카드. 열려 있는 동안 게임은 일시정지된다.
 ## 마우스, 방향키+Enter, 숫자키 1~3, 게임패드 모두 된다.
+## 스페이스와 게임패드 A는 대시 버튼이기도 해서, HOLD_TIME초 길게 눌러야 골라진다
+## (대시를 연타하다 카드가 뜨면 실수로 골라지지 않게). 누르는 동안 카드 아래 게이지가 찬다.
 ##
 ## 카드 구조 (위 → 아래)
 ##   1. 아이콘 칸: res://art/icons/<id>.png 가 있으면 그 그림을, 없으면 빈 칸을 보여 준다.
@@ -30,6 +32,12 @@ var _descs: Array[Label] = []
 var _scrolls: Array[ScrollContainer] = []
 var _options: Array = []
 var _title: Label
+var _hold_bars: Array[ColorRect] = []
+
+## 스페이스·A로 고를 때 눌러야 하는 시간(초)
+const HOLD_TIME := 0.3
+var _holding := false # 카드가 뜬 뒤 새로 누른 스페이스·A를 누르고 있는 중
+var _hold_t := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +63,12 @@ func _ready() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_color_override("font_color", UiStyle.ORANGE)
 	box.add_child(_title)
+	var hint := Label.new()
+	hint.text = "스페이스·A는 길게 눌러 선택"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	box.add_child(hint)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -168,6 +182,15 @@ func _make_card(i: int) -> Button:
 	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dv.add_child(key)
 
+	# 스페이스·A 길게 누르기 게이지 (카드 아래 가장자리)
+	var bar := ColorRect.new()
+	bar.color = UiStyle.ORANGE
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.position = Vector2(4, CARD_SIZE.y - 6)
+	bar.size = Vector2(0, 3)
+	card.add_child(bar)
+	_hold_bars.append(bar)
+
 	_cards.append(card)
 	return card
 
@@ -202,6 +225,8 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 		c.focus_neighbor_right = c.get_path_to(_cards[(i + 1) % n])
 		c.focus_neighbor_top = NodePath(".")
 		c.focus_neighbor_bottom = NodePath(".")
+	_holding = false
+	_set_hold(0.0)
 	visible = true
 	get_tree().paused = true
 	_cards[clampi(focus_index, 0, options.size() - 1)].grab_focus()
@@ -210,6 +235,51 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 func _on_card_focus(i: int, focused: bool) -> void:
 	# 고른 카드는 살짝 커진다
 	_cards[i].scale = Vector2.ONE * (1.05 if focused else 1.0)
+
+
+## 스페이스·게임패드 A인지 (대시 버튼)
+static func _is_dash_confirm(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE
+	if event is InputEventJoypadButton:
+		return event.button_index == JOY_BUTTON_A
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	# GUI보다 먼저 받아서, 스페이스·A가 카드 버튼을 바로 누르지 못하게 한다
+	if not visible or not _is_dash_confirm(event):
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_echo():
+		return
+	if event.is_pressed():
+		_holding = true # 카드가 뜬 뒤 새로 누른 것만 센다 (뜨기 전부터 누르던 키는 무시)
+		_hold_t = 0.0
+	else:
+		_holding = false
+		_set_hold(0.0)
+
+
+func _process(delta: float) -> void:
+	if not visible or not _holding:
+		return
+	_hold_t += delta
+	_set_hold(_hold_t / HOLD_TIME)
+	if _hold_t >= HOLD_TIME:
+		_holding = false
+		for i in _options.size():
+			if _cards[i].has_focus():
+				_on_pressed(i)
+				return
+		_on_pressed(0)
+
+
+## 포커스된 카드의 게이지를 k(0~1)만큼 채운다
+func _set_hold(k: float) -> void:
+	for i in _hold_bars.size():
+		var w := (CARD_SIZE.x - 8.0) * clampf(k, 0.0, 1.0) if _cards[i].has_focus() else 0.0
+		_hold_bars[i].size = Vector2(w, 3)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -238,6 +308,8 @@ func _on_pressed(i: int) -> void:
 	if not visible or i >= _options.size():
 		return
 	visible = false
+	_holding = false
+	_set_hold(0.0)
 	get_tree().paused = false
 	chosen.emit(_options[i])
 

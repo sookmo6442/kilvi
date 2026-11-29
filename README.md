@@ -23,7 +23,7 @@
 | 대시 | Space / Shift | A |
 | 특수 스킬 | Q / E | Y |
 | 일시정지 | Esc / P | Start |
-| 레벨업 선택 | 마우스, 방향키+Enter, 숫자 1~3 | 방향 + A |
+| 레벨업 선택 | 마우스, 방향키+Enter, 숫자 1~3, Space 길게(0.3초) | 방향 + A 길게 |
 
 **테스트용 치트키** (`GameData.CHEATS`가 true일 때만, 출시 때 false로)
 
