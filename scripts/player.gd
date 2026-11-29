@@ -116,6 +116,7 @@ func _physics_process(delta: float) -> void:
 		facing = move_dir.normalized()
 
 	_double_grace = maxf(_double_grace - delta, 0.0)
+	_dash_buffer = maxf(_dash_buffer - delta, 0.0)
 	if _dash_time > 0.0:
 		_dash_time -= delta
 		position += _dash_dir * _dash_speed * delta
@@ -124,7 +125,10 @@ func _physics_process(delta: float) -> void:
 		if _dash_time <= 0.0:
 			_double_grace = DOUBLE_GRACE
 		if Input.is_action_just_pressed("dash"):
-			_try_clone()
+			if _clone_ready:
+				_try_clone()
+			else:
+				_dash_buffer = DASH_BUFFER # 대시 중에 누른 건 끝나자마자 다음 대시로
 	else:
 		position += move_dir * base_speed * speed_mult * delta
 		_handle_dash_input(delta)
@@ -232,14 +236,22 @@ func _body_size(id: String) -> float:
 	return 1.0 + GameData.SIZE_PER_LEVEL * (weapon_level(id) - 1)
 
 
+## 대시 입력 버퍼: 쿨타임이 끝나기 직전이나 대시 중에 누른 것도 DASH_BUFFER초 동안 기억했다가 바로 쓴다.
+## (딱 맞춰 누르지 않으면 대시가 안 나가는 것처럼 느껴지던 문제)
+const DASH_BUFFER := 0.25
+var _dash_buffer := 0.0
+
+
 func _handle_dash_input(_delta: float) -> void:
-	if not Input.is_action_just_pressed("dash"):
-		return
-	# 대시가 막 끝났을 때 누른 것도 분신으로 받아 준다(두 번 빠르게 누르기)
-	if _double_grace > 0.0 and _clone_ready:
-		_try_clone()
-		return
-	if dash_charges > 0:
+	var pressed := Input.is_action_just_pressed("dash")
+	if pressed:
+		# 대시가 막 끝났을 때 누른 것은 분신으로 받아 준다(두 번 빠르게 누르기)
+		if _double_grace > 0.0 and _clone_ready:
+			_try_clone()
+			return
+		_dash_buffer = DASH_BUFFER
+	if _dash_buffer > 0.0 and dash_charges > 0:
+		_dash_buffer = 0.0
 		_start_dash()
 
 
