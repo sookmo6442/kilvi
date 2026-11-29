@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.12"
+const VERSION := "0.24.10"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -17,37 +17,103 @@ const SCHOOLS := {
 }
 
 const WEAPONS := {
-	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 짝수 레벨마다 한 자루씩 늘어난다.", "max_level": 8},
+	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 레벨마다 한 자루씩 늘어난다. 적을 꿰뚫는다.", "max_level": 8},
+	"pierce": {"name": "관통 쿠나이", "school": "비술", "desc": "바라보는 방향으로 큰 쿠나이를 던진다. 모든 적을 꿰뚫고 멀리 날아간다.", "max_level": 8},
 	"shuriken": {"name": "표창", "school": "비술", "desc": "킬비 주위를 도는 표창.", "max_level": 8},
 	"smoke": {"name": "연기탄", "school": "비술", "desc": "발밑에 적을 느리게 하는 연기를 남긴다.", "max_level": 8},
-	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가 적에게 박히고, 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
-	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 벤다. 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
-	"leap": {"name": "그림자 도약", "school": "체술", "desc": "[대시 강화] 대시 방향 근처에 표식 있는 적이 있으면 그 뒤로 순간이동해 벤다. 표식 2개 이상이면 처형.", "max_level": 8},
-	"moon": {"name": "월면 낙하", "school": "체술", "desc": "[대시 강화] 대시 키를 길게 눌렀다 떼면 뛰어오른다. 공중에서 방향키로 움직이다 내려찍어 충격파.", "max_level": 8},
-	"fire": {"name": "화둔", "school": "인술", "desc": "바라보는 방향으로 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
+	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가며 적을 꿰뚫고 지나가다, 마지막 적에게 박혀 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
+	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고 검기가 하나씩 늘어나며, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
+	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 2레벨부터 레벨마다 지나온 잔영이 하나씩 더 터진다.", "max_level": 8},
+	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
+	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
+	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
 	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다.", "max_level": 8},
+	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다.", "max_level": 8},
 	"thunder": {"name": "뇌둔", "school": "인술", "desc": "랜덤한 적에게 번개가 떨어진다. 젖은 적을 먼저 노리고, 주변 젖은 적에게도 튄다.", "max_level": 8},
 }
 
-## 첫 레벨업에 반드시 나오는 무기
-const EARLY_WEAPON := "bomb"
+## 조합: 같이 들면 서로 강해지는 기술. 레벨업 카드에서 이미 든 짝이 있으면 "조합" 표시가 붙고 더 자주 나온다.
+## 인술: 수+뇌 감전, 수+목 성장, 화+목 들불. 체술: 셋 모두 한 번의 대시에 이어진다.
+## 비술: 도구끼리 맞물린다. 관통+기폭 도화선, 쿠나이+관통 표식 사냥, 연기+쿠나이 연막 저격.
+## 시작 무기 쿠나이와의 조합은 카드 표시만 하고 가중치는 올리지 않는다(누구나 쿠나이가 있으니까).
+const COMBOS := {
+	"kunai": ["pierce", "smoke"],
+	"pierce": ["kunai", "bomb"],
+	"bomb": ["pierce"],
+	"smoke": ["kunai"],
+	"water": ["thunder", "wood"],
+	"thunder": ["water"],
+	"wood": ["water", "fire"],
+	"fire": ["wood"],
+	"gale": ["burst", "clone", "counter"],
+	"burst": ["gale", "clone", "counter"],
+	"clone": ["gale", "burst", "counter"],
+	"counter": ["gale", "burst", "clone"],
+}
+
+## ESC 화면의 조합 칸에 보이는 이름과 효과. 두 기술을 모두 들면 켜진다.
+const COMBO_LIST := [
+	{"name": "감전", "parts": "수둔+뇌둔", "pair": ["water", "thunder"], "desc": "젖은 적에게 번개가 연쇄"},
+	{"name": "성장", "parts": "수둔+목둔", "pair": ["water", "wood"], "desc": "젖은 적 밑 덩굴이 크게"},
+	{"name": "들불", "parts": "화둔+목둔", "pair": ["fire", "wood"], "desc": "덩굴을 타고 불이 번짐"},
+	{"name": "베고 터뜨리기", "parts": "질풍+잔영", "pair": ["gale", "burst"], "desc": "벤 길 끝이 터짐"},
+	{"name": "끌어 베기", "parts": "질풍+분신", "pair": ["gale", "clone"], "desc": "분신이 모은 적을 벰"},
+	{"name": "이중 폭발", "parts": "잔영+분신", "pair": ["burst", "clone"], "desc": "출발점·도착점이 터짐"},
+	{"name": "반격 질주", "parts": "받아치기+질풍", "pair": ["counter", "gale"], "desc": "받아치면 대시가 바로 참"},
+	{"name": "반격 폭발", "parts": "받아치기+잔영", "pair": ["counter", "burst"], "desc": "받아친 자리가 터짐"},
+	{"name": "반격 분신", "parts": "받아치기+분신", "pair": ["counter", "clone"], "desc": "받아친 자리에 분신"},
+	{"name": "도화선", "parts": "관통 쿠나이+기폭", "pair": ["pierce", "bomb"], "desc": "꿰뚫린 기폭수리검이 바로 터짐"},
+	{"name": "표식 사냥", "parts": "쿠나이+관통 쿠나이", "pair": ["kunai", "pierce"], "desc": "표식 있는 적에 표식 +1"},
+	{"name": "연막 저격", "parts": "연기탄+쿠나이", "pair": ["smoke", "kunai"], "desc": "연기 속 적에게 쿠나이 2배"},
+]
+
+## 레벨업 카드 가중치. 기본 1에서 아래 배율을 곱한다.
+const CARD_WEIGHT := {
+	"owned_weapon": 2.5,   # 이미 든 기술의 레벨업
+	"combo": 3.0,          # 이미 든 기술과 조합되는 새 기술
+	"same_school": 2.0,    # 이미 든 기술(시작 쿠나이 제외)과 같은 갈래의 새 기술
+	"owned_passive": 1.5,  # 이미 든 패시브의 레벨업
+	"passive_school": 1.5, # 이미 든 기술과 같은 갈래의 새 패시브
+}
+
+## 첫 레벨업: 갈래마다 새 기술 하나씩(무작위) 3장을 보여 주고 하나를 고른다. 시작 무기는 쿠나이.
+const FIRST_PICK_SCHOOLS := ["체술", "비술", "인술"]
+
+## 체술 숙련: 체술 기술 레벨 합 1마다 대시 쿨타임 -DASH_CD_PER_BODY_LV초 (최대 -DASH_CD_MAX_CUT초)
+const DASH_CD_PER_BODY_LV := 0.05
+const DASH_CD_MAX_CUT := 1.0
+const BODY_TECHS := ["gale", "burst", "clone", "counter"]
+
+## 비술 숙련: 비술 기술 레벨 합 PIERCE_PER_SECRET_LV마다 비술 투사체(쿠나이·기폭수리검) 관통 +1 (최대 +PIERCE_MAX_BONUS)
+const PIERCE_PER_SECRET_LV := 3
+const PIERCE_MAX_BONUS := 4
+const SECRET_TECHS := ["kunai", "shuriken", "smoke", "bomb", "pierce"]
 
 const PASSIVES := {
 	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
 	"fur": {"name": "검은 털", "school": "체술", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다. (표창 진화 재료)", "max_level": 5},
-	"collar": {"name": "스파이크 목걸이", "school": "인술", "desc": "지속시간 +15%  (연기탄 진화 재료)", "max_level": 5},
+	"collar": {"name": "스파이크 목걸이", "school": "인술", "desc": "지속시간 +15%. 인술의 불탐·젖음·덩굴과 연기탄이 오래 남는다.", "max_level": 5},
 	"charm": {"name": "주황 부적", "school": "인술", "desc": "공격력 +10%", "max_level": 5},
 	"legs": {"name": "단련된 다리", "school": "체술", "desc": "이동 속도 +8%", "max_level": 5},
 	"ears": {"name": "긴 귀", "school": "체술", "desc": "획득 범위 +25%", "max_level": 5},
 }
 
+## 모든 기술 공통: 레벨이 오를 때마다 투사체 +1, 크기 +SIZE_PER_LEVEL(10%).
+## 크기 배율 = 1 + SIZE_PER_LEVEL * (레벨 - 1). 그래서 아래 TECH의 크기 값에는 _lv를 두지 않는다.
+const SIZE_PER_LEVEL := 0.1
+
 ## 체술·인술 수치. 레벨 l에서 값 = base + per_level * (l - 1)
 const TECH := {
-	"gale": {"damage": 16.0, "damage_lv": 6.0},
-	"leap": {"damage": 30.0, "damage_lv": 10.0, "range": 120.0, "range_lv": 10.0, "execute_marks": 2},
-	"moon": {"damage": 28.0, "damage_lv": 9.0, "radius": 50.0, "radius_lv": 4.0, "air_time": 0.6, "air_speed": 1.3},
-	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "blast_lv": 2.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
+	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0},
+	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0},
+	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "life": 1.0, "life_lv": 0.1},
+	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
+	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
+	# 관통 쿠나이: 바라보는 방향, 무한 관통. spread는 여러 자루일 때 사이 각도
+	"pierce": {"damage": 12.0, "damage_lv": 4.0, "cooldown": 1.5, "cooldown_lv": -0.06, "speed": 420.0, "life": 1.1, "size": 1.6, "spread": 0.12},
+	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
+	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
 	"thunder": {"damage": 22.0, "damage_lv": 8.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 16.0, "warn": 0.35, "chain_range": 80.0, "chain_max": 4, "chain_mult": 0.7},
 }
 
@@ -63,31 +129,73 @@ const EVOLUTIONS := {
 const SKILLS := {
 	"flash": {"name": "섬광 베기", "key": "Q", "cooldown": 6.0,
 		"desc": "바라보는 방향으로 돌진하며 초승달 검기를 날린다. 검기는 적을 관통하고, 표식이 있는 적은 즉시 처형한다."},
-	"stealth": {"name": "그림자 은신", "key": "Q", "cooldown": 20.0,
-		"desc": "2초간 사라진다. 적은 마지막 자리로 몰리고, 은신 후 첫 쿠나이는 3배 치명타."},
+	"clones": {"name": "검은토끼 분신술", "key": "Q", "cooldown": 18.0,
+		"desc": "분신 2마리가 사방으로 흩어져 달려가 자폭한다. 폭발은 적을 멀리 밀쳐내고 1초 기절시킨다. 강화할 때마다 분신이 배로 는다."},
 	"log": {"name": "통나무 둔갑", "key": "자동", "cooldown": 25.0,
 		"desc": "맞는 순간 통나무를 남기고 빈자리로 이동. 통나무는 적을 2초간 모은 뒤 터진다."},
+	# 마을에서 배우는 스킬(나중에). village가 true면 판 시작 선택지에 안 나온다.
+	"stealth": {"name": "그림자 은신", "key": "Q", "cooldown": 20.0, "village": true,
+		"desc": "2초간 사라진다. 적은 마지막 자리로 몰리고, 은신 후 첫 쿠나이는 3배 치명타."},
 }
+
+## 특수 스킬 강화: 중간 보스를 잡으면 비전서가 떨어지고, 주우면 한 단계 오른다(최대 SKILL_MAX_LEVEL).
+## 단계마다 쿨타임 -SKILL_CD_CUT_PER_LV 비율. SKILL_UPGRADES[id][lv]는 그 단계에서 바뀌는 점.
+const SKILL_MAX_LEVEL := 4
+const SKILL_CD_CUT_PER_LV := 0.1
+const SKILL_UPGRADES := {
+	"flash": {2: "검기가 두 갈래로", 3: "돌진한 길에 잔상 베기", 4: "월광: 큰 초승달 셋과 화면 섬광"},
+	"clones": {2: "분신 4마리", 3: "분신 8마리", 4: "분신 16마리가 한꺼번에 터진다"},
+	"log": {2: "통나무 2개", 3: "폭발이 커지고 불이 붙는다", 4: "하늘에서 거대 통나무가 떨어진다"},
+	"stealth": {2: "은신 시간 증가", 3: "은신 시간 증가", 4: "은신 시간 증가"},
+}
+
+## 검은토끼 분신술 수치. fuse초 뒤(또는 적에 닿으면) 자폭, radius 범위에 damage. dmg_mult[lv]는 분신 하나의 피해 배율(분신이 배로 늘어도 총합이 너무 커지지 않게).
+const CLONES := {"fuse": 1.0, "speed": 200.0, "damage": 40.0, "radius": 40.0, "stun": 1.0, "push": 420.0,
+	"dmg_mult": [1.0, 1.0, 0.8, 0.65, 0.5]}
 
 ## 섬광 베기 수치
 const FLASH := {"dash_distance": 90.0, "dash_time": 0.14, "damage": 25.0, "boss_marks": 2,
 	"wave_speed": 480.0, "wave_life": 0.45, "wave_radius": 22.0}
 
 const ENEMIES := {
-	"wisp": {"name": "도깨비불", "hp": 4.0, "speed": 38.0, "damage": 5.0, "radius": 7.0, "xp": 1,
+	"wisp": {"name": "도깨비불", "hp": 4.0, "speed": 60.0, "damage": 5.0, "radius": 7.0, "xp": 1,
 		"color": Color(0.55, 0.8, 1.0), "behavior": "chase"},
-	"fox": {"name": "여우 자객", "hp": 14.0, "speed": 62.0, "damage": 8.0, "radius": 9.0, "xp": 2,
+	"fox": {"name": "여우 자객", "hp": 14.0, "speed": 66.0, "damage": 8.0, "radius": 9.0, "xp": 2,
 		"color": Color(0.95, 0.5, 0.2), "behavior": "charge"},
-	"crow": {"name": "까마귀 궁수", "hp": 12.0, "speed": 50.0, "damage": 6.0, "radius": 8.0, "xp": 3,
-		"color": Color(0.2, 0.2, 0.28), "behavior": "ranged"},
-	"turtle": {"name": "돌 거북", "hp": 70.0, "speed": 22.0, "damage": 12.0, "radius": 12.0, "xp": 6,
+	"crow": {"name": "급강하 까마귀", "hp": 12.0, "speed": 54.0, "damage": 6.0, "radius": 8.0, "xp": 3,
+		"color": Color(0.2, 0.2, 0.28), "behavior": "swoop"},
+	"turtle": {"name": "돌 거북", "hp": 70.0, "speed": 30.0, "damage": 12.0, "radius": 12.0, "xp": 6,
 		"color": Color(0.5, 0.55, 0.5), "behavior": "tank"},
-	"bat": {"name": "박쥐", "hp": 6.0, "speed": 85.0, "damage": 5.0, "radius": 6.0, "xp": 2,
+	"bat": {"name": "박쥐", "hp": 6.0, "speed": 100.0, "damage": 5.0, "radius": 6.0, "xp": 2,
 		"color": Color(0.35, 0.2, 0.4), "behavior": "swarm"},
-	"imp": {"name": "작은 도깨비", "hp": 22.0, "speed": 45.0, "damage": 9.0, "radius": 9.0, "xp": 3,
+	"imp": {"name": "작은 도깨비", "hp": 22.0, "speed": 54.0, "damage": 9.0, "radius": 9.0, "xp": 3,
 		"color": Color(0.75, 0.3, 0.3), "behavior": "chase", "split": "wisp"},
-	"ninja": {"name": "그림자 닌자", "hp": 30.0, "speed": 55.0, "damage": 10.0, "radius": 8.0, "xp": 5,
+	"ninja": {"name": "그림자 닌자", "hp": 30.0, "speed": 66.0, "damage": 10.0, "radius": 8.0, "xp": 5,
 		"color": Color(0.12, 0.12, 0.16), "behavior": "ninja"},
+}
+
+## 뱀서식 웨이브. [시작 초, 최소 마릿수, 간격(초), 간격마다 나오는 수].
+## 살아 있는 적이 최소 마릿수보다 적으면 곧바로 채우고, 그 위로는 간격마다 조금씩 더 나온다.
+## 그래서 많이 잡을수록 더 빨리 다시 몰려온다. 보스전 중에는 최소 마릿수가 절반.
+const WAVES := [
+	[0.0, 15, 0.5, 1],
+	[60.0, 30, 0.5, 2],
+	[120.0, 45, 0.5, 2],
+	[180.0, 60, 0.5, 3],
+	[240.0, 75, 0.5, 3],
+	[300.0, 90, 0.5, 4],
+	[420.0, 110, 0.5, 5],
+	[600.0, 140, 0.5, 6],
+	[900.0, 200, 0.5, 8],
+	[1200.0, 260, 0.5, 10],
+]
+const WAVE_FILL_PER_FRAME := 6 # 최소 마릿수를 채울 때 한 프레임에 최대 몇 마리
+
+## 잡몹 돌진(잡몹은 탄을 쏘지 않는다. 탄막은 보스만). trigger 거리 안에서 interval초마다
+## windup초 동안 멈춰 붉은 예고선을 보여 준 뒤 dash_len px를 dash_time초에 돌진, recover초 물러난다.
+const ENEMY_DASH := {
+	"swoop": {"trigger": 240.0, "interval": [2.6, 3.4], "windup": 0.55, "dash_len": 230.0, "dash_time": 0.45, "recover": 0.7},
+	"ninja": {"trigger": 320.0, "interval": [2.8, 3.6], "windup": 0.35, "dash_len": 150.0, "dash_time": 0.18, "recover": 0.3},
 }
 
 ## 시간대별 등장 비율. [시작 초, {적: 가중치}] — 해당 시각 이후 가장 마지막 항목을 쓴다.
@@ -102,9 +210,32 @@ const SPAWN_TABLE := [
 	[900.0, {"wisp": 0.15, "bat": 0.15, "fox": 0.15, "imp": 0.15, "crow": 0.15, "ninja": 0.15, "turtle": 0.1}],
 ]
 
+## 특수 아이템: 땅에 떨어지고 밟으면 바로 발동. drop은 일반 적 처치 시 확률(합계 약 0.3%).
+const ITEMS := {
+	"bell": {"name": "모우의 방울", "desc": "경험치 보석을 전부 끌어온다", "color": Color(1.0, 0.8, 0.25), "drop": 0.0005},
+	"charm": {"name": "이오나의 정화 부적", "desc": "화면 안 적을 쓸어버린다", "color": Color(0.7, 0.4, 1.0), "drop": 0.0005},
+	"sand": {"name": "달빛 모래", "desc": "5초 동안 적이 멈춘다", "color": Color(0.55, 0.75, 1.0), "drop": 0.0005},
+	"carrot": {"name": "당근", "desc": "체력 30 회복", "color": Color(1.0, 0.55, 0.15), "drop": 0.0015},
+	# 중간 보스 보상. 특수 스킬 한 단계 강화. 무작위로는 안 나온다
+	"scroll": {"name": "비전서", "desc": "특수 스킬 한 단계 강화", "color": Color(1.0, 0.85, 0.3), "drop": 0.0, "boss_only": true},
+}
+const SAND_TIME := 5.0
+const CARROT_HEAL := 30.0
+
+## 임무: 처음 MISSION_FIRST초, 그 뒤 MISSION_INTERVAL초마다 하나씩 랜덤(보스전 중에는 쉰다).
+## time은 제한 시간. hard면 보상으로 보물 상자와 특수 아이템을 둘 다 준다.
+const MISSION_FIRST := 45.0
+const MISSION_INTERVAL := 90.0
+const MISSIONS := {
+	"target": {"name": "표적 암살", "time": 30.0, "hard": false},
+	"no_hit": {"name": "무피격", "time": 30.0, "hard": false},
+	# 봉인 부적 회수: 사방에 흩어진 부적 count장을 제한 시간 안에 모두 줍는다(킬비 주변 dist 거리)
+	"talisman": {"name": "봉인 부적 회수", "time": 40.0, "hard": true, "count": 4, "dist": [220.0, 380.0], "pickup": 18.0},
+}
+
 ## 보스. time초에 등장. mark_limit만큼 표식이 쌓이면 그로기.
 const BOSSES := [
-	{"id": "big_goblin", "time": 120.0, "name": "큰 도깨비", "hp": 400.0, "speed": 32.0, "damage": 15.0,
+	{"id": "big_goblin", "time": 120.0, "name": "큰 도깨비", "hp": 650.0, "speed": 32.0, "damage": 15.0,
 		"radius": 18.0, "mark_limit": 12, "color": Color(0.85, 0.3, 0.3)},
 	{"id": "gumiho", "time": 420.0, "name": "구미호", "hp": 1500.0, "speed": 42.0, "damage": 18.0,
 		"radius": 16.0, "mark_limit": 16, "color": Color(1.0, 0.85, 0.6)},
@@ -113,6 +244,13 @@ const BOSSES := [
 	{"id": "moon_hunter", "time": 1200.0, "name": "달의 사냥꾼", "hp": 8000.0, "speed": 70.0, "damage": 25.0,
 		"radius": 14.0, "mark_limit": 25, "color": Color(0.9, 0.9, 1.0), "final": true},
 ]
+
+## 테스트용 치트키(F1~F6). 출시 빌드에서는 false로.
+## F1 무적 · F2 레벨업 · F3 다음 보스 · F4 1분 건너뛰기 · F5 특수 스킬 강화 · F6 잡몹 전부 처치
+const CHEATS := true
+
+## 경험치 보석 획득량 배율
+const XP_MULT := 1.1
 
 static func xp_for_level(level: int) -> int:
 	var n := level - 1

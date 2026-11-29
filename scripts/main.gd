@@ -5,6 +5,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const GemScript := preload("res://scripts/xp_gem.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const SkillSlot := preload("res://scripts/ui/skill_slot.gd")
 const LevelUpScript := preload("res://scripts/ui/level_up_ui.gd")
 const MenuScript := preload("res://scripts/ui/menu_panel.gd")
 const BackgroundScript := preload("res://scripts/background.gd")
@@ -12,13 +13,11 @@ const PostFxScript := preload("res://scripts/ui/post_fx.gd")
 const SlashScript := preload("res://scripts/effects/slash.gd")
 const ChestScript := preload("res://scripts/treasure_chest.gd")
 const BossScript := preload("res://scripts/boss.gd")
+const MissionsScript := preload("res://scripts/missions.gd")
 const SEP_CELL := 16.0
-const RING_WAVES := [[90.0, "wisp"], [300.0, "bat"], [540.0, "fox"], [840.0, "imp"], [1080.0, "ninja"]]
+const RING_WAVES := [[35.0, "wisp"], [90.0, "wisp"], [180.0, "bat"], [300.0, "bat"], [540.0, "fox"], [840.0, "imp"], [1080.0, "ninja"]]
 
-const BASE_SIZE := Vector2i(640, 360) # 게임 화면 해상도 (project.godot과 같게)
-const CONTRACT_FIRST := 45.0 # 첫 표적 의뢰 시각(초)
-const CONTRACT_INTERVAL := 60.0
-const CONTRACT_TIME := 30.0 # 표적을 잡아야 하는 제한 시간
+const BASE_SIZE := Vector2i(960, 540) # 게임 화면 해상도 (project.godot과 같게). Full HD = 2배
 
 ## 다시 하기를 눌러도 지난번 고른 스킬에 커서를 둔다
 static var last_skill := "flash"
@@ -37,13 +36,13 @@ var _ring_index := 0
 var _boss_index := 0
 var _boss: Boss = null
 var _finished := false
-var _next_contract := CONTRACT_FIRST
-var _contract_target: Enemy = null
+var missions: Node
 var _last_hitstop := -1.0
 
 
 func _ready() -> void:
 	randomize()
+	Enemy.frozen_left = 0.0 # 다시 하기 때 남아 있지 않게
 	_setup_input()
 	_fit_window()
 
@@ -70,6 +69,9 @@ func _ready() -> void:
 	add_child(post_fx)
 	hud = HudScript.new()
 	add_child(hud)
+	missions = MissionsScript.new()
+	missions.main = self
+	add_child(missions)
 	level_up_ui = LevelUpScript.new()
 	add_child(level_up_ui)
 	menu = MenuScript.new()
@@ -92,9 +94,11 @@ func _open_skill_select() -> void:
 	var focus := 0
 	for id in GameData.SKILLS:
 		var d: Dictionary = GameData.SKILLS[id]
+		if d.get("village", false):
+			continue # 마을에서 배우는 스킬은 아직 안 나온다
 		if id == last_skill:
 			focus = options.size()
-		options.append(_option("skill", id, d.name, "%s · 쿨타임 %d초" % [d.key, int(d.cooldown)], d.desc))
+		options.append(_option("skill", id, d.name, "%s · 쿨타임 %d초" % [d.key, int(d.cooldown)], "%s\n쿨타임 %d초" % [d.desc, int(d.cooldown)], "", d.key))
 	level_up_ui.open(options, "특수 스킬을 하나 고르세요", focus)
 
 
@@ -106,7 +110,10 @@ func _process(delta: float) -> void:
 	hud.set_skill(player.skill_cooldown_left, player.skill_cooldown())
 	_update_spawns(delta)
 	_update_bosses()
-	_update_contract()
+	missions.update(delta)
+	if Enemy.frozen_left > 0.0:
+		Enemy.frozen_left = maxf(Enemy.frozen_left - delta, 0.0)
+		hud.set_tint(Color(0.35, 0.55, 1.0, 0.18 * minf(Enemy.frozen_left, 1.0)))
 
 
 func _physics_process(_delta: float) -> void:
@@ -142,8 +149,8 @@ func _separate_enemies() -> void:
 		e.separation = push * 12.0
 
 
-## 창 크기: 화면은 640×360을 정수배로 키워서 그린다(도트가 고르게 보이도록).
-## 창으로 띄울 때보다 전체 화면이 더 큰 배수가 되면(1080p 모니터 = 3배) 전체 화면으로 시작한다.
+## 창 크기: 화면은 960×540을 정수배로 키워서 그린다(도트가 고르게 보이도록).
+## 창으로 띄울 때보다 전체 화면이 더 큰 배수가 되면(1080p 모니터 = 2배) 전체 화면으로 시작한다.
 ## 아니면 모니터에 들어가는 가장 큰 배수 크기의 창으로 가운데에 띄운다. F11로 전환.
 static var _window_fitted := false
 
@@ -182,7 +189,7 @@ func _toggle_fullscreen() -> void:
 	if _is_embedded():
 		return # 에디터 Game 탭 안에서는 전체 화면이 안 된다
 	var win := get_window()
-	if win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+	if _is_fullscreen():
 		win.mode = Window.MODE_WINDOWED
 		var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 		_set_windowed(maxi(1, mini(usable.size.x / BASE_SIZE.x, (usable.size.y - 40) / BASE_SIZE.y)), usable)
@@ -193,42 +200,190 @@ func _toggle_fullscreen() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		_toggle_fullscreen()
+		if _menu_page == "settings":
+			_open_settings()
 		get_viewport().set_input_as_handled()
 		return
+	if GameData.CHEATS and event is InputEventKey and event.pressed and not event.echo:
+		if _cheat_key(event.physical_keycode):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("pause") and not _finished and not level_up_ui.visible:
-		if menu.visible:
+		if _menu_page == "settings":
+			_open_pause() # 설정에서 ESC는 일시정지로 돌아간다
+		elif menu.visible:
 			menu.close()
+			_menu_page = ""
 		else:
-			menu.open("일시정지", "F11  전체 화면 전환", [["resume", "계속하기"], ["restart", "처음부터"], ["quit", "게임 종료"]])
+			_open_pause()
 		get_viewport().set_input_as_handled()
+
+
+var _menu_page := "" # "pause" / "settings" / ""
+
+
+## 테스트용 치트키. 처리했으면 true.
+func _cheat_key(key: int) -> bool:
+	if player == null or player.is_dead or _finished or menu.visible or level_up_ui.visible:
+		return false
+	match key:
+		KEY_F1:
+			player.cheat_god = not player.cheat_god
+			hud.flash_message("치트: 무적 " + ("켬" if player.cheat_god else "끔"))
+			hud.set_cheat_text("무적" if player.cheat_god else "")
+		KEY_F2:
+			player.xp = player.xp_needed
+			player.add_xp(0)
+			hud.flash_message("치트: 레벨업")
+		KEY_F3:
+			if _boss != null or _boss_index >= GameData.BOSSES.size():
+				hud.flash_message("치트: 부를 보스가 없다")
+			else:
+				time = maxf(time, GameData.BOSSES[_boss_index].time)
+		KEY_F4:
+			time += 60.0
+			hud.flash_message("치트: 1분 건너뛰기")
+		KEY_F5:
+			if player.skill_level >= GameData.SKILL_MAX_LEVEL:
+				hud.flash_message("치트: 특수 스킬이 이미 최대")
+			else:
+				_upgrade_skill()
+		KEY_F6:
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if not (e is Boss) and not e.dead:
+					e.take_damage(e.hp + 1.0)
+			hud.flash_message("치트: 잡몹 처치")
+		_:
+			return false
+	return true
+
+
+func _open_pause() -> void:
+	_menu_page = "pause"
+	menu.open("일시정지", "", [["resume", "계속하기"], ["settings", "설정"], ["restart", "처음부터"], ["quit", "게임 종료"]], _status_rows(), _skill_sections(), _combo_rows())
+
+
+## 설정창. 지금은 화면 모드만. 고른 쪽 앞에 ●.
+func _open_settings() -> void:
+	_menu_page = "settings"
+	var full := _is_fullscreen()
+	menu.open("설정", "화면 모드  (F11로도 전환)", [
+		["mode_window", ("● " if not full else "○ ") + "창 모드"],
+		["mode_full", ("● " if full else "○ ") + "전체 화면"],
+		["back", "뒤로"]])
+
+
+func _is_fullscreen() -> bool:
+	var m := get_window().mode
+	return m == Window.MODE_FULLSCREEN or m == Window.MODE_EXCLUSIVE_FULLSCREEN
+
+
+# --- 일시정지 양옆 정보 -------------------------------------------------
+
+func _pct(mult: float) -> String:
+	var p := roundi((mult - 1.0) * 100.0)
+	return "+%d%%" % p if p > 0 else "-"
+
+
+## 왼쪽: 레벨과 능력치
+func _status_rows() -> Dictionary:
+	var p := player
+	return {"title": "상태", "rows": [
+		["레벨", str(p.level)],
+		[],
+		["공격력", _pct(p.might)],
+		["공격 범위", _pct(p.area)],
+		["지속시간", _pct(p.duration)],
+		["투사체", "+%d" % p.extra_projectiles if p.extra_projectiles > 0 else "-"],
+		["비술 관통", "+%d" % p.secret_pierce() if p.secret_pierce() > 0 else "-"],
+		["이동 속도", _pct(p.speed_mult)],
+		["획득 범위", _pct(p.pickup_mult)],
+		["대시 충전", str(p.max_dash_charges())],
+	]}
+
+
+## 왼쪽 아래: 지금 켜진 조합 (두 기술을 모두 들었을 때)
+func _combo_rows() -> Dictionary:
+	var rows := []
+	for c in GameData.COMBO_LIST:
+		var a: String = c.pair[0]
+		var b: String = c.pair[1]
+		if player.weapon_level(a) > 0 and player.weapon_level(b) > 0:
+			var school: String = GameData.WEAPONS[a].get("school", "")
+			rows.append({"name": c.name, "desc": c.desc,
+				"parts": c.parts,
+				"color": GameData.SCHOOLS.get(school, UiStyle.CREAM)})
+	return {"title": "조합  %d" % rows.size(), "rows": rows}
+
+
+## 오른쪽: 특수 스킬, 기술, 패시브를 아이콘 칸으로. 칸 안 왼쪽 아래에 레벨.
+func _skill_sections() -> Array:
+	var p := player
+	var cream := Color(0.95, 0.75, 0.6, 0.8)
+	var sections := []
+	if p.skill_id != "":
+		var sk: Dictionary = GameData.SKILLS[p.skill_id]
+		sections.append({"title": "특수 스킬", "tiles": [
+			{"id": p.skill_id, "name": sk.name, "corner": "Lv.%d" % p.skill_level, "border": SkillSlot.level_color(p.skill_level)}]})
+	var tiles := []
+	for id in p.weapons:
+		var w = p.weapons[id]
+		var d: Dictionary = GameData.WEAPONS[id]
+		var tname: String = d.name
+		var corner := "Lv.%d" % w.level
+		if w.evolved:
+			tname = GameData.EVOLUTIONS[id].name
+			corner = "진화"
+		elif w.level >= d.max_level:
+			corner = "MAX"
+		tiles.append({"id": id, "name": tname, "corner": corner, "border": GameData.SCHOOLS.get(d.school, cream)})
+	sections.append({"title": "기술  %d/%d" % [p.weapons.size(), GameData.MAX_WEAPONS], "tiles": tiles})
+	tiles = []
+	for id in p.passives:
+		var d: Dictionary = GameData.PASSIVES[id]
+		var lv: int = p.passives[id]
+		tiles.append({"id": id, "name": d.name, "corner": "MAX" if lv >= d.max_level else "Lv.%d" % lv, "border": cream})
+	sections.append({"title": "패시브  %d/%d" % [p.passives.size(), GameData.MAX_PASSIVES], "tiles": tiles})
+	return sections
 
 
 # --- 스폰 ---------------------------------------------------------------
 
 func _update_spawns(delta: float) -> void:
-	# 초당 스폰 수: 시작 2마리 → 10분 약 17마리 → 20분 약 32마리. 보스전에는 절반.
-	var rate := 2.0 + time / 40.0
+	# 뱀서식: 최소 마릿수 아래로 떨어지면 바로 채우고, 그 위로는 간격마다 몇 마리씩 더 나온다.
+	var wave: Array = GameData.WAVES[0]
+	for row in GameData.WAVES:
+		if time >= row[0]:
+			wave = row
+	var minimum: int = wave[1]
+	var per_tick: int = wave[3]
 	if _boss != null:
-		rate *= 0.5
-	_spawn_acc += rate * delta
+		minimum /= 2
+		per_tick = maxi(per_tick / 2, 1)
 	var alive := get_tree().get_nodes_in_group("enemies").size()
-	while _spawn_acc >= 1.0:
-		_spawn_acc -= 1.0
-		if alive >= GameData.MAX_ENEMIES:
-			continue
+	var to_spawn := 0
+	_spawn_acc += delta
+	if _spawn_acc >= wave[2]:
+		_spawn_acc -= wave[2]
+		to_spawn += per_tick
+	to_spawn = maxi(to_spawn, mini(minimum - alive, GameData.WAVE_FILL_PER_FRAME))
+	to_spawn = mini(to_spawn, GameData.MAX_ENEMIES - alive)
+	while to_spawn > 0:
 		var id := _pick_enemy_type()
 		var pos := _random_edge_position()
 		var pack: int = GameData.ENEMIES[id].get("pack", 1)
 		for k in pack:
 			_spawn_enemy(id, pos + Vector2(randf_range(-14, 14), randf_range(-14, 14)))
-		alive += pack
+		to_spawn -= pack
 
 	# 포위 웨이브: 킬비를 둥글게 둘러싼다
 	if _ring_index < RING_WAVES.size() and time >= RING_WAVES[_ring_index][0]:
 		var id: String = RING_WAVES[_ring_index][1]
 		_ring_index += 1
-		for i in 32:
-			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / 32.0) * 220.0)
+		hud.flash_message("포위당했다!")
+		var n := 20 if time < 120.0 else 32 # 초반 포위는 조금 성기게
+		for i in n:
+			_spawn_enemy(id, player.global_position + Vector2.from_angle(TAU * i / float(n)) * 300.0)
 
 
 func _pick_enemy_type() -> String:
@@ -271,7 +426,7 @@ func _update_bosses() -> void:
 	_boss_index += 1
 	var b: Boss = BossScript.new()
 	b.setup_boss(d, player, 1.0 + time / 600.0)
-	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * 260.0
+	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * 360.0
 	b.killed.connect(_on_enemy_killed)
 	b.staggered.connect(_on_boss_staggered)
 	world.add_child(b)
@@ -299,14 +454,16 @@ func _on_boss_killed(b: Boss) -> void:
 		_finish.call_deferred(true)
 		return
 	hud.flash_message("%s 처치!" % b.boss_name)
-	var chest: Node2D = ChestScript.new()
-	chest.player = player
-	chest.position = b.global_position
-	world.add_child.call_deferred(chest)
+	# 중간 보스 보상: 비전서(특수 스킬 강화). 이미 최대 단계면 보물 상자
+	if player.skill_id != "" and player.skill_level < GameData.SKILL_MAX_LEVEL:
+		drop_item("scroll", b.global_position)
+	else:
+		drop_chest(b.global_position)
+	drop_item("bell", b.global_position + Vector2(26, 0)) # 중간 보스는 모우의 방울 확정
 
 
 func _random_edge_position() -> Vector2:
-	return player.global_position + Vector2.from_angle(randf() * TAU) * randf_range(370.0, 420.0)
+	return player.global_position + Vector2.from_angle(randf() * TAU) * randf_range(570.0, 620.0)
 
 
 func _spawn_enemy(id: String, pos: Vector2) -> void:
@@ -317,39 +474,82 @@ func _spawn_enemy(id: String, pos: Vector2) -> void:
 	world.add_child(e)
 
 
-# --- 표적 의뢰 -----------------------------------------------------------
+# --- 보상과 특수 아이템 ---------------------------------------------------
 
-func _update_contract() -> void:
-	if _contract_target != null and is_instance_valid(_contract_target) and not _contract_target.dead:
-		hud.set_contract("표적 의뢰  %d초" % ceili(_contract_target.target_time_left))
+func drop_chest(pos: Vector2) -> void:
+	var chest: Node2D = ChestScript.new()
+	chest.player = player
+	chest.position = pos
+	world.add_child.call_deferred(chest)
+
+
+func drop_item(kind: String, pos: Vector2) -> void:
+	SpecialItem.spawn(world, pos, kind, player, _on_item_picked)
+
+
+## 임무 보상용: 네 가지 중 하나. 체력이 반 아래면 당근이 잘 나온다.
+func random_item() -> String:
+	if player.hp < player.max_hp * 0.5 and randf() < 0.5:
+		return "carrot"
+	var ids := GameData.ITEMS.keys().filter(func(k): return not GameData.ITEMS[k].get("boss_only", false))
+	return ids[randi() % ids.size()]
+
+
+## 일반 적 처치 시 아주 낮은 확률로 떨어진다.
+func _roll_item_drop(pos: Vector2) -> void:
+	var r := randf()
+	for k in GameData.ITEMS:
+		r -= GameData.ITEMS[k].drop
+		if r < 0.0:
+			drop_item(k, pos)
+			return
+
+
+func _on_item_picked(kind: String) -> void:
+	hud.flash_message(GameData.ITEMS[kind].name + "!")
+	match kind:
+		"bell":
+			for g in get_tree().get_nodes_in_group("gems"):
+				g.attract()
+		"charm":
+			# 화면 안 일반 적 정리 (보스·표적 제외). 경험치는 그대로 떨어진다
+			post_fx.execution_flash(1.4)
+			hud.flash_screen(Color(1, 1, 1, 0.7))
+			_hitstop(0.1)
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if e.is_boss or e.is_target or e.dead:
+					continue
+				var off: Vector2 = e.global_position - player.global_position
+				if absf(off.x) < 340.0 and absf(off.y) < 200.0:
+					e.take_damage(e.hp + 99999.0)
+		"sand":
+			Enemy.frozen_left = GameData.SAND_TIME
+		"carrot":
+			player.heal(GameData.CARROT_HEAL)
+		"scroll":
+			_upgrade_skill()
+
+
+## 비전서: 특수 스킬 한 단계 강화. 잠깐 느려지며 번쩍이고, 바뀐 점이 화면에 뜬다.
+func _upgrade_skill() -> void:
+	if player.skill_id == "" or player.skill_level >= GameData.SKILL_MAX_LEVEL:
 		return
-	if _boss != null:
-		_next_contract = maxf(_next_contract, time + 20.0)
-		return
-	if time >= _next_contract:
-		_next_contract += CONTRACT_INTERVAL
-		var e: Enemy = EnemyScript.new()
-		e.setup("fox", player, _hp_mult(), true, CONTRACT_TIME)
-		e.position = _random_edge_position()
-		e.killed.connect(_on_enemy_killed)
-		world.add_child(e)
-		_contract_target = e
-		hud.flash_message("표적 출현!")
+	player.skill_level += 1
+	player.skill_cooldown_left = 0.0
+	var lv := player.skill_level
+	var d: Dictionary = GameData.SKILLS[player.skill_id]
+	hud.set_skill_level(lv)
+	hud.flash_message("%s Lv.%d!\n%s" % [d.name, lv, GameData.SKILL_UPGRADES[player.skill_id].get(lv, "")])
+	post_fx.execution_flash(0.6 + 0.3 * lv)
+	hud.flash_screen(Color(1.0, 0.85, 0.3, 0.12 + 0.05 * lv))
+	_slowmo(0.25, 0.5 + 0.15 * lv)
 
 
-func _on_contract_done(success: bool, pos: Vector2) -> void:
-	_contract_target = null
-	hud.set_contract("")
-	if success:
-		hud.flash_message("의뢰 완수")
-		var chest: Node2D = ChestScript.new()
-		chest.player = player
-		chest.position = pos
-		world.add_child.call_deferred(chest)
-		post_fx.execution_flash(1.0)
-		_hitstop(0.12)
-	else:
-		hud.flash_message("표적이 도망쳤다")
+func _slowmo(scale: float, real_seconds: float) -> void:
+	Engine.time_scale = scale
+	await get_tree().create_timer(real_seconds, true, false, true).timeout
+	if Engine.time_scale == scale:
+		Engine.time_scale = 1.0
 
 
 func _on_weapon_evolved(id: String) -> void:
@@ -372,7 +572,7 @@ func _on_enemy_killed(e: Enemy) -> void:
 	if e.is_boss:
 		_on_boss_killed(e as Boss)
 	if e.is_target:
-		_on_contract_done(not e.escaped, e.global_position)
+		missions.on_target_done(not e.escaped, e.global_position)
 	if e.escaped:
 		return
 	if e.executed:
@@ -390,6 +590,8 @@ func _on_enemy_killed(e: Enemy) -> void:
 			_spawn_enemy.call_deferred(split, e.global_position + Vector2.from_angle(randf() * TAU) * 10.0)
 	kills += 1
 	hud.set_kills(kills)
+	if not e.is_boss and not e.is_target:
+		_roll_item_drop(e.global_position)
 	var gem: Node2D = GemScript.new()
 	gem.value = e.xp_value
 	gem.player = player
@@ -413,44 +615,91 @@ func _open_next_level_up() -> void:
 var _levelups_rolled := 0
 
 
-## 카드 한 장. label은 예전 한 줄 표기(테스트·로그용), 카드는 name/level/desc를 쓴다.
+## 카드 한 장. label은 예전 한 줄 표기(테스트·로그용), 카드는 name/school/badge/desc를 쓴다.
+## badge는 아이콘 칸 오른쪽 아래 글씨: 새 기술은 "NEW", 레벨업은 "Lv.1▸2".
 ## icon은 res://art/icons/<id>.png 가 있으면 카드 윗칸에 표시된다.
-static func _option(kind: String, id: String, title: String, level_text: String, desc: String, school: String = "") -> Dictionary:
+static func _option(kind: String, id: String, title: String, level_text: String, desc: String, school: String = "", badge: String = "") -> Dictionary:
 	if school != "":
 		level_text = "%s · %s" % [school, level_text]
-	return {"kind": kind, "id": id, "name": title, "level": level_text, "desc": desc, "school": school,
+	return {"kind": kind, "id": id, "name": title, "level": level_text, "desc": desc, "school": school, "badge": badge,
 		"icon": "res://art/icons/%s.png" % (id if id != "" else kind),
 		"label": "%s  %s\n   %s" % [title, level_text, desc.replace("\n", " ")]}
 
 
+## 카드 배지: 새 기술은 NEW, 마지막 레벨로 올리면 Lv.7▸MAX
+static func _lv_badge(lv: int, max_level: int = 99) -> String:
+	if lv == 0:
+		return "NEW"
+	return "Lv.%d▸%s" % [lv, "MAX" if lv + 1 >= max_level else str(lv + 1)]
+
+
+static func _lv_text(prefix: String, lv: int, max_level: int) -> String:
+	return "%sLv %d → %s" % [prefix, lv, "MAX" if lv + 1 >= max_level else str(lv + 1)]
+
+
+## 첫 레벨업: 체술·비술·인술에서 아직 없는 기술을 하나씩 뽑아 3장 (화면은 보통 레벨업과 같다)
+func _first_pick_options() -> Array:
+	var options := []
+	for school in GameData.FIRST_PICK_SCHOOLS:
+		var ids := []
+		for id in GameData.WEAPONS:
+			if id != "kunai" and GameData.WEAPONS[id].get("school", "") == school and player.weapon_level(id) == 0:
+				ids.append(id)
+		if not ids.is_empty():
+			var id: String = ids[randi() % ids.size()]
+			var d: Dictionary = GameData.WEAPONS[id]
+			options.append(_option("weapon", id, d.name, "새 기술", d.desc, school, "NEW"))
+	options.shuffle() # 갈래 순서가 늘 같으면 고르라는 화면처럼 보여서 섞는다
+	return options
+
+
 func _roll_options() -> Array:
+	if _levelups_rolled == 0:
+		_levelups_rolled += 1
+		var first := _first_pick_options()
+		if first.size() == 3:
+			return first
+	# 이미 든 기술의 갈래(시작 쿠나이 제외)와 조합 짝을 보고 카드마다 가중치를 매긴다
+	var schools := {}
+	for wid in player.weapons:
+		if wid != "kunai":
+			schools[GameData.WEAPONS[wid].get("school", "")] = true
+	var W: Dictionary = GameData.CARD_WEIGHT
 	var pool := []
 	for id in GameData.WEAPONS:
 		var d: Dictionary = GameData.WEAPONS[id]
 		var lv := player.weapon_level(id)
 		if lv == 0 and player.weapons.size() < GameData.MAX_WEAPONS:
-			pool.append(_option("weapon", id, d.name, "새 기술", d.desc, d.get("school", "")))
+			var o := _option("weapon", id, d.name, "새 기술", d.desc, d.get("school", ""), "NEW")
+			var partners: Array = GameData.COMBOS.get(id, []).filter(func(pid): return player.weapon_level(pid) > 0)
+			if not partners.is_empty():
+				o.combo = "조합: " + ", ".join(partners.map(func(pid): return GameData.WEAPONS[pid].name))
+			if partners.any(func(pid): return pid != "kunai"):
+				o.weight = W.combo
+			elif schools.has(d.get("school", "")):
+				o.weight = W.same_school
+			pool.append(o)
 		elif lv > 0 and lv < d.max_level:
 			var desc: String = d.desc
 			if lv + 1 == d.max_level and GameData.EVOLUTIONS.has(id):
 				var evo: Dictionary = GameData.EVOLUTIONS[id]
 				desc += "\n\n최대 레벨! %s가 있으면\n보물 상자에서 진화" % GameData.PASSIVES[evo.passive].name
-			pool.append(_option("weapon", id, d.name, "Lv %d → %d" % [lv, lv + 1], desc, d.get("school", "")))
+			var o := _option("weapon", id, d.name, _lv_text("", lv, d.max_level), desc, d.get("school", ""), _lv_badge(lv, d.max_level))
+			o.weight = W.owned_weapon
+			pool.append(o)
 	for id in GameData.PASSIVES:
 		var d: Dictionary = GameData.PASSIVES[id]
 		var lv := player.passive_level(id)
 		if lv == 0 and player.passives.size() >= GameData.MAX_PASSIVES:
 			continue
 		if lv < d.max_level:
-			pool.append(_option("passive", id, d.name, "패시브 Lv %d → %d" % [lv, lv + 1], d.desc, d.get("school", "")))
-	pool.shuffle()
-	# 첫 레벨업에는 기폭수리검이 꼭 나온다
-	if _levelups_rolled == 0:
-		for i in pool.size():
-			if pool[i].kind == "weapon" and pool[i].id == GameData.EARLY_WEAPON:
-				var early = pool.pop_at(i)
-				pool.insert(randi() % mini(3, pool.size() + 1), early)
-				break
+			var o := _option("passive", id, d.name, _lv_text("패시브 ", lv, d.max_level), d.desc, d.get("school", ""), _lv_badge(lv, d.max_level))
+			o.weight = W.owned_passive if lv > 0 else (W.passive_school if schools.has(d.get("school", "")) else 1.0)
+			pool.append(o)
+	# 가중치 뽑기: 키 = randf()^(1/가중치), 큰 순서대로
+	for o in pool:
+		o.key = pow(randf(), 1.0 / o.get("weight", 1.0))
+	pool.sort_custom(func(x, y): return x.key > y.key)
 	_levelups_rolled += 1
 	var options := pool.slice(0, 3)
 	if options.is_empty():
@@ -463,7 +712,7 @@ func _on_upgrade_chosen(option: Dictionary) -> void:
 		player.skill_id = option.id
 		last_skill = option.id
 		var d: Dictionary = GameData.SKILLS[option.id]
-		hud.setup_skill(d.name, d.key)
+		hud.setup_skill(option.id, d.name, d.key)
 		return
 	match option.kind:
 		"weapon": player.add_or_level_weapon(option.id)
@@ -494,6 +743,15 @@ func _on_menu_button(id: String) -> void:
 	match id:
 		"resume":
 			menu.close()
+			_menu_page = ""
+		"settings":
+			_open_settings()
+		"back":
+			_open_pause()
+		"mode_window", "mode_full":
+			if (id == "mode_full") != _is_fullscreen():
+				_toggle_fullscreen()
+			_open_settings()
 		"restart":
 			get_tree().paused = false
 			Engine.time_scale = 1.0

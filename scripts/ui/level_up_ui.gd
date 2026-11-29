@@ -4,23 +4,30 @@ extends CanvasLayer
 ##
 ## 카드 구조 (위 → 아래)
 ##   1. 아이콘 칸: res://art/icons/<id>.png 가 있으면 그 그림을, 없으면 빈 칸을 보여 준다.
-##   2. 설명 칸: 이름, 레벨, 설명.
+##      오른쪽 아래에 배지 (새 기술 "NEW", 레벨업 "Lv.1▸2").
+##   2. 설명 칸: "갈래:이름" (갈래는 갈래 색), 설명, 단축키 [1]~[3].
+##   조합은 카드에 적지 않고 ESC 화면의 조합 칸에 보여 준다.
 
 signal chosen(option: Dictionary)
 
 const CARD_SIZE := Vector2(180, 248)
 const DESC_FONT_SIZE := 12
-const DESC_WIDTH := 148.0 # 카드 폭 - 테두리·여백
+const NAME_FONT_SIZE := 12 # 이름 줄 (갈래·콜론·이름 모두 같은 크기)
+const DESC_WIDTH := 140.0 # 카드 폭 - 테두리·여백
 const ICON_SIZE := 72
+const BADGE_FONT_SIZE := 16
 const CARD_RED := Color(0.62, 0.11, 0.12)
 const CARD_RED_FOCUS := Color(0.78, 0.16, 0.14)
 const INNER := Color(0.1, 0.05, 0.06)
 
 var _cards: Array[Button] = []
 var _icons: Array[TextureRect] = []
+var _badges: Array[Label] = []
+var _schools: Array[Label] = []
+var _colons: Array[Label] = []
 var _names: Array[Label] = []
-var _levels: Array[Label] = []
 var _descs: Array[Label] = []
+var _scrolls: Array[ScrollContainer] = []
 var _options: Array = []
 var _title: Label
 
@@ -30,14 +37,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 
+	var ui := UiStyle.ui_root(self)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	ui.add_child(dim)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	ui.add_child(center)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -96,6 +104,12 @@ func _make_card(i: int) -> Button:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_box.add_child(icon)
 	_icons.append(icon)
+	var badge := _label(UiStyle.ORANGE)
+	badge.add_theme_font_size_override("font_size", BADGE_FONT_SIZE)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
+	badge.size_flags_vertical = Control.SIZE_SHRINK_END
+	icon_box.add_child(badge)
+	_badges.append(badge)
 
 	# 2. 설명 칸
 	var desc_box := PanelContainer.new()
@@ -108,23 +122,45 @@ func _make_card(i: int) -> Button:
 	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_box.add_child(dv)
 
+	# 이름 줄: [갈래][:][이름]. 갈래가 없으면 이름만.
+	var name_row := HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_theme_constant_override("separation", 0)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(name_row)
+	var school_label := _label(UiStyle.ORANGE)
+	school_label.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
+	name_row.add_child(school_label)
+	_schools.append(school_label)
+	var colon := _label(UiStyle.CREAM)
+	colon.text = ":"
+	colon.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
+	name_row.add_child(colon)
+	_colons.append(colon)
 	var name_label := _label(UiStyle.CREAM)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(name_label)
+	name_label.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
+	name_row.add_child(name_label)
 	_names.append(name_label)
 
-	var level_label := _label(UiStyle.ORANGE)
-	level_label.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(level_label)
-	_levels.append(level_label)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(gap)
 
 	var desc := _label(Color(0.85, 0.82, 0.76))
 	desc.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(desc)
+	# 설명이 길어도 카드가 늘어나지 않게: 설명만 스크롤된다 (마우스 휠, 위·아래 방향키)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_scrollbar(scroll.get_v_scroll_bar())
+	scroll.add_child(desc)
+	dv.add_child(scroll)
 	_descs.append(desc)
+	_scrolls.append(scroll)
 
 	var key := _label(Color(1, 1, 1, 0.45))
 	key.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
@@ -145,10 +181,14 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 			var o: Dictionary = options[i]
 			c.visible = true
 			_names[i].text = o.get("name", o.get("label", ""))
-			_levels[i].text = o.get("level", "")
-			_levels[i].visible = _levels[i].text != ""
-			_levels[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(o.get("school", ""), UiStyle.ORANGE))
+			var school: String = o.get("school", "")
+			_schools[i].text = school
+			_schools[i].visible = school != ""
+			_colons[i].visible = school != ""
+			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, UiStyle.ORANGE))
+			_badges[i].text = o.get("badge", "")
 			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
+			_scrolls[i].scroll_vertical = 0
 			var path: String = o.get("icon", "")
 			_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null
 			c.pivot_offset = CARD_SIZE / 2.0
@@ -174,6 +214,18 @@ func _on_card_focus(i: int, focused: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	# 위·아래: 고른 카드의 설명을 스크롤
+	var dy := 0
+	if event.is_action_pressed("ui_up", true):
+		dy = -1
+	elif event.is_action_pressed("ui_down", true):
+		dy = 1
+	if dy != 0:
+		for i in _cards.size():
+			if _cards[i].has_focus():
+				_scrolls[i].scroll_vertical += dy * 16
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var idx: int = event.keycode - KEY_1
@@ -205,6 +257,21 @@ static func _wrap(text: String, label: Label) -> String:
 				line = trial
 		lines.append(line)
 	return "\n".join(lines)
+
+
+static func _style_scrollbar(bar: VScrollBar) -> void:
+	bar.custom_minimum_size = Vector2(4, 0)
+	var grabber := StyleBoxFlat.new()
+	grabber.bg_color = Color(UiStyle.ORANGE, 0.8)
+	grabber.content_margin_left = 2
+	grabber.content_margin_right = 2
+	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(st, grabber)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.08)
+	track.content_margin_left = 2
+	track.content_margin_right = 2
+	bar.add_theme_stylebox_override("scroll", track)
 
 
 static func _card_box(bg: Color, border: Color, w: int) -> StyleBoxFlat:

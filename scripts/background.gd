@@ -18,10 +18,10 @@ func _draw() -> void:
 	if target == null:
 		return
 	var c := target.global_position
-	var x0 := int(floor((c.x - 360.0) / CELL))
-	var x1 := int(floor((c.x + 360.0) / CELL))
-	var y0 := int(floor((c.y - 220.0) / CELL))
-	var y1 := int(floor((c.y + 220.0) / CELL))
+	var x0 := int(floor((c.x - 520.0) / CELL))
+	var x1 := int(floor((c.x + 520.0) / CELL))
+	var y0 := int(floor((c.y - 310.0) / CELL))
+	var y1 := int(floor((c.y + 310.0) / CELL))
 	for gx in range(x0, x1 + 1):
 		for gy in range(y0, y1 + 1):
 			var h := hash(Vector2i(gx, gy))

@@ -1,6 +1,6 @@
 extends Area2D
 ## 날아가는 기폭수리검. 적에게 박히면 그 적을 따라다니다 fuse초 뒤 폭발한다.
-## 박힌 적이 먼저 죽으면 그 자리에서 터진다. 아무것도 못 맞히면 사라진다.
+## 박힌 적이 먼저 죽으면 그 자리에서 터진다. 꿰뚫기만 하고 박히지 못하면 날아간 끝에서 터지고, 아무것도 못 맞히면 사라진다.
 
 const Explosion := preload("res://scripts/effects/explosion.gd")
 
@@ -10,6 +10,9 @@ var fuse := 2.0
 var damage := 14.0
 var blast_radius := 30.0
 var size := 1.0
+var pass_through := 1 # 박히기 전에 꿰뚫고 지나가는 적 수. 지나갈 때 폭발 피해의 PASS_DAMAGE배
+const PASS_DAMAGE := 0.3
+var _passed := {}
 
 var _stuck_to: Enemy = null
 var _stuck := false
@@ -38,7 +41,11 @@ func _physics_process(delta: float) -> void:
 		position += velocity * delta
 		life -= delta
 		if life <= 0.0:
-			queue_free()
+			# 적을 꿰뚫고 지나갔으면 날아간 끝에서 터진다
+			if _passed.size() > 0:
+				_explode()
+			else:
+				queue_free()
 		queue_redraw()
 		return
 	if _stuck_to != null and is_instance_valid(_stuck_to) and not _stuck_to.dead:
@@ -53,16 +60,35 @@ func _on_area_entered(area: Area2D) -> void:
 	if _stuck:
 		return
 	var enemy := area as Enemy
-	if enemy == null or enemy.dead:
+	if enemy == null or enemy.dead or _passed.has(enemy.get_instance_id()):
+		return
+	if _passed.size() < pass_through:
+		_passed[enemy.get_instance_id()] = true
+		enemy.take_damage(damage * PASS_DAMAGE, velocity.normalized() * 40.0)
 		return
 	_stuck = true
+	add_to_group("stuck_bombs")
 	_stuck_to = enemy
 	_fuse_left = fuse
 	_offset = (global_position - enemy.global_position).limit_length(enemy.radius * 0.6)
 	set_deferred("monitoring", false)
 
 
+## 도화선: 관통 쿠나이가 꿰뚫으면 바로 터진다
+func detonate() -> void:
+	if _stuck and not is_queued_for_deletion():
+		_fuse_left = 0.0
+		remove_from_group("stuck_bombs")
+		_explode()
+
+
+var _exploded := false
+
 func _explode() -> void:
+	if _exploded:
+		return
+	_exploded = true
+	remove_from_group("stuck_bombs")
 	var center := global_position
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var enemy := e as Enemy

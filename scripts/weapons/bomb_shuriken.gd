@@ -1,6 +1,6 @@
 extends Weapon
-## 기폭수리검: 아무 방향으로 날아가다 처음 닿은 적에게 박히고, 2초 뒤 폭발한다.
-## 레벨 3·6: 개수 +1 / 매 레벨: 폭발 피해·폭발 크기·수리검 크기 증가, 쿨타임 감소
+## 기폭수리검: 아무 방향으로 날아가며 적을 꿰뚫고(관통 수만큼 지나가며 약한 피해), 그다음 적에게 박혀 2초 뒤 폭발한다.
+## 매 레벨: 개수 +1, 폭발·수리검 크기 +10%, 폭발 피해 증가, 쿨타임 감소
 
 const BombProjectile := preload("res://scripts/weapons/bomb_shuriken_projectile.gd")
 
@@ -12,7 +12,7 @@ func get_cooldown() -> float:
 
 
 func _count() -> int:
-	return 1 + (1 if level >= 3 else 0) + (1 if level >= 6 else 0) + player.extra_projectiles
+	return lv_count() + player.extra_projectiles
 
 
 func explosion_damage() -> float:
@@ -20,7 +20,7 @@ func explosion_damage() -> float:
 
 
 func explosion_radius() -> float:
-	return (30.0 + 5.0 * (level - 1)) * player.area
+	return 30.0 * player.area * lv_size()
 
 
 func fire() -> void:
@@ -36,5 +36,6 @@ func fire() -> void:
 		p.fuse = FUSE_TIME
 		p.damage = explosion_damage()
 		p.blast_radius = explosion_radius()
-		p.size = (1.0 + 0.08 * (level - 1)) * player.area_visual()
+		p.size = lv_size() * player.area_visual()
+		p.pass_through = 1 + player.secret_pierce()
 		player.world.add_child(p)
