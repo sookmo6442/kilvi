@@ -16,6 +16,8 @@ var _right_box: VBoxContainer
 const IconTile := preload("res://scripts/ui/icon_tile.gd")
 const SIDE_WIDTH := 168
 const SIDE_HEIGHT := 260
+const LEFT_HEIGHT := 330 # 왼쪽 상태 + 조합 칸 전체 높이
+const LevelUpUi := preload("res://scripts/ui/level_up_ui.gd")
 const TILES_PER_ROW := 4
 
 
@@ -49,11 +51,22 @@ func _ready() -> void:
 	_left_box.add_theme_constant_override("separation", 4)
 	_left.add_child(_left_box)
 	left_col.add_child(_left)
+	# 조합 칸은 남은 높이를 채우고, 넘치면 스크롤된다 (마우스 휠)
+	left_col.custom_minimum_size = Vector2(SIDE_WIDTH, LEFT_HEIGHT)
 	_combo = _side_panel()
 	_combo.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	_combo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	LevelUpUi._style_scrollbar(scroll.get_v_scroll_bar())
+	_combo.add_child(scroll)
 	_combo_box = VBoxContainer.new()
 	_combo_box.add_theme_constant_override("separation", 2)
-	_combo.add_child(_combo_box)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 6) # 스크롤 막대 자리
+	scroll.add_child(pad)
+	pad.add_child(_combo_box)
 	left_col.add_child(_combo)
 
 	var panel := PanelContainer.new()

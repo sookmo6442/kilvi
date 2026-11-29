@@ -12,9 +12,9 @@ signal chosen(option: Dictionary)
 
 const CARD_SIZE := Vector2(180, 248)
 const DESC_FONT_SIZE := 12
-const DESC_WIDTH := 148.0 # 카드 폭 - 테두리·여백
+const DESC_WIDTH := 140.0 # 카드 폭 - 테두리·여백
 const ICON_SIZE := 72
-const BADGE_FONT_SIZE := 18
+const BADGE_FONT_SIZE := 16
 const CARD_RED := Color(0.62, 0.11, 0.12)
 const CARD_RED_FOCUS := Color(0.78, 0.16, 0.14)
 const INNER := Color(0.1, 0.05, 0.06)
@@ -26,6 +26,7 @@ var _schools: Array[Label] = []
 var _colons: Array[Label] = []
 var _names: Array[Label] = []
 var _descs: Array[Label] = []
+var _scrolls: Array[ScrollContainer] = []
 var _options: Array = []
 var _title: Label
 
@@ -103,8 +104,6 @@ func _make_card(i: int) -> Button:
 	_icons.append(icon)
 	var badge := _label(UiStyle.ORANGE)
 	badge.add_theme_font_size_override("font_size", BADGE_FONT_SIZE)
-	badge.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.06))
-	badge.add_theme_constant_override("outline_size", 4)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	badge.size_flags_vertical = Control.SIZE_SHRINK_END
 	icon_box.add_child(badge)
@@ -147,10 +146,18 @@ func _make_card(i: int) -> Button:
 
 	var desc := _label(Color(0.85, 0.82, 0.76))
 	desc.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dv.add_child(desc)
+	# 설명이 길어도 카드가 늘어나지 않게: 설명만 스크롤된다 (마우스 휠, 위·아래 방향키)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_scrollbar(scroll.get_v_scroll_bar())
+	scroll.add_child(desc)
+	dv.add_child(scroll)
 	_descs.append(desc)
+	_scrolls.append(scroll)
 
 	var key := _label(Color(1, 1, 1, 0.45))
 	key.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
@@ -178,6 +185,7 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, UiStyle.ORANGE))
 			_badges[i].text = o.get("badge", "")
 			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
+			_scrolls[i].scroll_vertical = 0
 			var path: String = o.get("icon", "")
 			_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null
 			c.pivot_offset = CARD_SIZE / 2.0
@@ -203,6 +211,18 @@ func _on_card_focus(i: int, focused: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	# 위·아래: 고른 카드의 설명을 스크롤
+	var dy := 0
+	if event.is_action_pressed("ui_up", true):
+		dy = -1
+	elif event.is_action_pressed("ui_down", true):
+		dy = 1
+	if dy != 0:
+		for i in _cards.size():
+			if _cards[i].has_focus():
+				_scrolls[i].scroll_vertical += dy * 16
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var idx: int = event.keycode - KEY_1
@@ -234,6 +254,21 @@ static func _wrap(text: String, label: Label) -> String:
 				line = trial
 		lines.append(line)
 	return "\n".join(lines)
+
+
+static func _style_scrollbar(bar: VScrollBar) -> void:
+	bar.custom_minimum_size = Vector2(4, 0)
+	var grabber := StyleBoxFlat.new()
+	grabber.bg_color = Color(UiStyle.ORANGE, 0.8)
+	grabber.content_margin_left = 2
+	grabber.content_margin_right = 2
+	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(st, grabber)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.08)
+	track.content_margin_left = 2
+	track.content_margin_right = 2
+	bar.add_theme_stylebox_override("scroll", track)
 
 
 static func _card_box(bg: Color, border: Color, w: int) -> StyleBoxFlat:
