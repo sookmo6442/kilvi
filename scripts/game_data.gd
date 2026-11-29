@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.2"
+const VERSION := "0.25.3"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -145,13 +145,16 @@ const SKILL_CD_CUT_PER_LV := 0.1
 const SKILL_UPGRADES := {
 	"flash": {2: "검기가 두 갈래로", 3: "돌진한 길에 잔상 베기", 4: "월광: 큰 초승달 셋과 화면 섬광"},
 	"clones": {2: "분신 4마리", 3: "분신 8마리", 4: "분신 16마리가 한꺼번에 터진다"},
-	"log": {2: "통나무 2개", 3: "폭발이 커지고 불이 붙는다", 4: "하늘에서 거대 통나무가 떨어진다"},
+	"log": {2: "통나무 2개, 폭발 범위 증가", 3: "폭발 범위 증가, 불이 붙는다", 4: "폭발 범위 증가, 하늘에서 거대 통나무가 떨어진다"},
 	"stealth": {2: "은신 시간 증가", 3: "은신 시간 증가", 4: "은신 시간 증가"},
 }
 
 ## 검은토끼 분신술 수치. fuse초 뒤(또는 적에 닿으면) 자폭, radius 범위에 damage. dmg_mult[lv]는 분신 하나의 피해 배율(분신이 배로 늘어도 총합이 너무 커지지 않게).
 const CLONES := {"fuse": 1.0, "speed": 200.0, "damage": 40.0, "radius": 40.0, "stun": 1.0, "push": 420.0,
 	"dmg_mult": [1.0, 1.0, 0.8, 0.65, 0.5]}
+
+## 통나무 둔갑 수치. 폭발 반경 = blast_radius * radius_mult[단계] (단계가 오를 때마다 커진다)
+const LOG := {"life": 2.0, "blast_radius": 56.0, "radius_mult": [1.0, 1.0, 1.3, 1.65, 2.1]}
 
 ## 섬광 베기 수치
 const FLASH := {"dash_distance": 90.0, "dash_time": 0.14, "damage": 25.0, "boss_marks": 2,

@@ -795,10 +795,6 @@ func _setup_input() -> void:
 		ev.axis = axes[action][0]
 		ev.axis_value = axes[action][1]
 		InputMap.action_add_event(action, ev)
-	# 스페이스는 대시 전용: 메뉴·레벨업 카드의 "확인"(ui_accept)에서 뺀다(대시 연타로 카드가 골라지지 않게)
-	for ev in InputMap.action_get_events("ui_accept"):
-		if ev is InputEventKey and (ev.keycode == KEY_SPACE or ev.physical_keycode == KEY_SPACE):
-			InputMap.action_erase_event("ui_accept", ev)
 	# 전체 화면 전환: F11
 	InputMap.add_action("fullscreen")
 	var f11 := InputEventKey.new()
