@@ -413,25 +413,24 @@ func use_skill() -> void:
 		_rabbit_clones()
 
 
-## 검은토끼 분신술: 킬비 둘레에 분신이 2 → 4 → 8 → 16마리 나와 검기를 날린다.
+## 검은토끼 분신술: 분신 2 → 4 → 8 → 16마리가 사방으로 고르게 흩어져 달려가고,
+## 적에게 닿거나 1초가 지나면 자폭한다. Lv.4는 거의 동시에 터지며 화면이 번쩍인다.
 func _rabbit_clones() -> void:
 	skill_cooldown_left = skill_cooldown()
 	var c: Dictionary = GameData.CLONES
 	var n := 2 << (skill_level - 1) # 2, 4, 8, 16
 	var dmg: float = c.damage * c.dmg_mult[skill_level] * might
+	var base := facing.angle()
 	for i in n:
-		var ring := i / 8
-		var in_ring := mini(8, n - ring * 8)
-		var a := TAU * float(i % 8) / in_ring + ring * 0.4
 		var cl: Node2D = preload("res://scripts/effects/rabbit_clone.gd").new()
-		cl.player = self
-		cl.offset = Vector2.from_angle(a) * (36.0 + ring * 26.0)
-		cl.life = c.life * duration
-		cl.interval = c.interval
-		cl.first_delay = 0.1 + 0.6 * float(i) / n
+		cl.position = position
+		cl.heading = Vector2.from_angle(base + TAU * i / n + randf_range(-0.15, 0.15))
+		cl.speed = c.speed * randf_range(0.9, 1.1)
+		# Lv.4는 다 같이 터지도록 도화선을 맞춘다
+		cl.fuse = c.fuse * duration * (1.0 if skill_level >= 4 else randf_range(0.85, 1.15))
 		cl.damage = dmg
-		cl.final_volley = skill_level >= 4
-		cl.facing_x = 1.0 if cos(a) >= 0.0 else -1.0
+		cl.radius = c.radius * area
+		cl.big_finish = skill_level >= 4 and i == 0
 		world.add_child(cl)
 	_spawn_puff(position)
 	if skill_level >= 3:
