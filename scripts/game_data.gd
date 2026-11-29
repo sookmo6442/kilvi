@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24"
+const VERSION := "0.24.1"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -77,7 +77,7 @@ const BODY_TECHS := ["gale", "burst", "clone", "counter"]
 const PASSIVES := {
 	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
 	"fur": {"name": "검은 털", "school": "체술", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다. (표창 진화 재료)", "max_level": 5},
-	"collar": {"name": "스파이크 목걸이", "school": "인술", "desc": "지속시간 +15%  (연기탄 진화 재료)", "max_level": 5},
+	"collar": {"name": "스파이크 목걸이", "school": "인술", "desc": "지속시간 +15%. 인술의 불탐·젖음·덩굴과 연기탄이 오래 남는다.", "max_level": 5},
 	"charm": {"name": "주황 부적", "school": "인술", "desc": "공격력 +10%", "max_level": 5},
 	"legs": {"name": "단련된 다리", "school": "체술", "desc": "이동 속도 +8%", "max_level": 5},
 	"ears": {"name": "긴 귀", "school": "체술", "desc": "획득 범위 +25%", "max_level": 5},

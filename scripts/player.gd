@@ -310,7 +310,7 @@ func _try_clone() -> void:
 	c.player = self
 	c.position = _dash_start
 	c.facing_x = signf(_visual.scale.x)
-	c.life = _body_tech("clone", "life")
+	c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
 	c.radius = _body_tech("clone", "radius") * area
 	c.damage = _body_tech("clone", "damage") * might
 	world.add_child(c)
@@ -374,7 +374,7 @@ func _try_counter() -> bool:
 		c.player = self
 		c.position = position
 		c.facing_x = signf(_visual.scale.x)
-		c.life = _body_tech("clone", "life")
+		c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
 		c.radius = _body_tech("clone", "radius") * area
 		c.damage = _body_tech("clone", "damage") * might
 		world.add_child(c)
