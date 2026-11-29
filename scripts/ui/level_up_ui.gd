@@ -205,6 +205,21 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 	visible = true
 	get_tree().paused = true
 	_cards[clampi(focus_index, 0, options.size() - 1)].grab_focus()
+	# 뜨자마자 LOCK_TIME초는 고를 수 없다(대시·공격 버튼을 누르던 손에 실수로 골라지지 않게).
+	# 그동안 카드가 흐리게 보이다가 또렷해진다.
+	_locked = true
+	_open_id += 1
+	var my_id := _open_id
+	for i in n:
+		_cards[i].disabled = true
+		_cards[i].modulate = Color(1, 1, 1, 0.45)
+	await get_tree().create_timer(LOCK_TIME, true).timeout
+	if my_id != _open_id:
+		return # 그새 다음 카드가 다시 열렸으면 그쪽 타이머가 푼다
+	_locked = false
+	for i in n:
+		_cards[i].disabled = false
+		_cards[i].modulate = Color.WHITE
 
 
 func _on_card_focus(i: int, focused: bool) -> void:
@@ -227,6 +242,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_scrolls[i].scroll_vertical += dy * 16
 		get_viewport().set_input_as_handled()
 		return
+	if _locked:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var idx: int = event.keycode - KEY_1
 		if idx >= 0 and idx < _options.size():
@@ -234,8 +251,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_pressed(idx)
 
 
+## 카드가 뜬 직후 잠깐 입력을 막는 시간(초)
+const LOCK_TIME := 0.5
+var _locked := false
+var _open_id := 0
+
+
 func _on_pressed(i: int) -> void:
-	if not visible or i >= _options.size():
+	if not visible or _locked or i >= _options.size():
 		return
 	visible = false
 	get_tree().paused = false
