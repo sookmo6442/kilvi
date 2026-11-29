@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.22.3"
+const VERSION := "0.22.4"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -152,7 +152,6 @@ const MISSION_INTERVAL := 90.0
 const MISSIONS := {
 	"target": {"name": "표적 암살", "time": 30.0, "hard": false},
 	"no_hit": {"name": "무피격", "time": 30.0, "hard": false},
-	"scroll": {"name": "두루마리 운반", "time": 40.0, "hard": true, "dist_min": 150.0, "dist_max": 250.0},
 	"barrier": {"name": "결계 지키기", "time": 45.0, "hard": true, "radius": 60.0, "hold": 15.0},
 }
 
