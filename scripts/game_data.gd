@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.6"
+const VERSION := "0.24.7"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -205,7 +205,8 @@ const MISSION_INTERVAL := 90.0
 const MISSIONS := {
 	"target": {"name": "표적 암살", "time": 30.0, "hard": false},
 	"no_hit": {"name": "무피격", "time": 30.0, "hard": false},
-	"barrier": {"name": "결계 지키기", "time": 45.0, "hard": true, "radius": 60.0, "hold": 15.0},
+	# 봉인 부적 회수: 사방에 흩어진 부적 count장을 제한 시간 안에 모두 줍는다(킬비 주변 dist 거리)
+	"talisman": {"name": "봉인 부적 회수", "time": 40.0, "hard": true, "count": 4, "dist": [220.0, 380.0], "pickup": 18.0},
 }
 
 ## 보스. time초에 등장. mark_limit만큼 표식이 쌓이면 그로기.

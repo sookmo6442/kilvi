@@ -1,13 +1,11 @@
 extends Node2D
-## 임무 표식: 결계 원. 화면 밖이면 가장자리에 화살표가 뜬다.
+## 임무 표식: 봉인 부적. 화면 밖이면 가장자리에 화살표가 뜬다.
 
-var kind := "barrier" # barrier
+var kind := "talisman" # talisman
 var player: Player
-var radius := 60.0
-var progress := 0.0 # 결계: 0~1
-var _t := 0.0
+var _t := randf() * TAU
 
-const BARRIER_COLOR := Color(0.55, 0.75, 1.0)
+const TALISMAN_COLOR := Color(1.0, 0.85, 0.35)
 
 
 func _ready() -> void:
@@ -21,14 +19,17 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	match kind:
-		"barrier":
-			var pulse := 0.5 + 0.5 * sin(_t * 3.0)
-			draw_circle(Vector2.ZERO, radius, Color(BARRIER_COLOR, 0.08 + 0.05 * pulse))
-			draw_arc(Vector2.ZERO, radius, 0, TAU, 48, Color(BARRIER_COLOR, 0.5), 1.5)
-			if progress > 0.0:
-				draw_arc(Vector2.ZERO, radius - 3, -PI / 2, -PI / 2 + TAU * progress, 48, Color(1.0, 1.0, 1.0, 0.85), 3.0)
-			# 가운데 문양
-			for i in 4:
-				var a := _t * 0.6 + TAU * i / 4.0
-				draw_line(Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * 18.0, Color(BARRIER_COLOR, 0.6), 1.5)
-			SpecialItem.draw_offscreen_arrow(self, player, BARRIER_COLOR)
+		"talisman":
+			# 바닥의 빛 + 둥실 떠 있는 노란 부적(붉은 봉인 글자)
+			var bob := sin(_t * 3.0) * 2.0
+			var pulse := 0.5 + 0.5 * sin(_t * 4.0)
+			draw_circle(Vector2(0, 12), 18.0 + 4.0 * pulse, Color(TALISMAN_COLOR, 0.16 + 0.1 * pulse))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.6, 1.6))
+			var rect := Rect2(-5, -9 + bob, 10, 16)
+			draw_rect(rect, Color(0.98, 0.88, 0.5))
+			draw_rect(rect, Color(0.6, 0.35, 0.1), false, 1.0)
+			draw_line(Vector2(0, -6 + bob), Vector2(0, 4 + bob), Color(0.85, 0.15, 0.1), 1.5)
+			draw_line(Vector2(-3, -3 + bob), Vector2(3, -3 + bob), Color(0.85, 0.15, 0.1), 1.5)
+			draw_circle(Vector2(0, 2 + bob), 1.6, Color(0.85, 0.15, 0.1))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			SpecialItem.draw_offscreen_arrow(self, player, TALISMAN_COLOR)
