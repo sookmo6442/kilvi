@@ -527,8 +527,7 @@ func _on_leveled_up() -> void:
 func _open_next_level_up() -> void:
 	if player.pending_levelups <= 0 or player.is_dead:
 		return
-	var first := _levelups_rolled == 0
-	level_up_ui.open(_roll_options(), "갈래를 골라라!" if first else "레벨 업!")
+	level_up_ui.open(_roll_options())
 
 
 var _levelups_rolled := 0
@@ -549,7 +548,7 @@ static func _lv_badge(lv: int) -> String:
 	return "NEW" if lv == 0 else "Lv.%d▸%d" % [lv, lv + 1]
 
 
-## 첫 레벨업: 체술·비술·인술에서 아직 없는 기술을 하나씩 뽑아 3장
+## 첫 레벨업: 체술·비술·인술에서 아직 없는 기술을 하나씩 뽑아 3장 (화면은 보통 레벨업과 같다)
 func _first_pick_options() -> Array:
 	var options := []
 	for school in GameData.FIRST_PICK_SCHOOLS:
@@ -561,6 +560,7 @@ func _first_pick_options() -> Array:
 			var id: String = ids[randi() % ids.size()]
 			var d: Dictionary = GameData.WEAPONS[id]
 			options.append(_option("weapon", id, d.name, "새 기술", d.desc, school, "NEW"))
+	options.shuffle() # 갈래 순서가 늘 같으면 고르라는 화면처럼 보여서 섞는다
 	return options
 
 
