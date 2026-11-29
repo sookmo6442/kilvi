@@ -144,8 +144,8 @@ func _physics_process(delta: float) -> void:
 			_charging = 0.45
 			_charge_timer = randf_range(2.2, 3.2)
 
-	if root_left > 0.0:
-		spd = 0.0 # 덩굴에 묶여 제자리
+	if root_left > 0.0 or stun_left > 0.0:
+		spd = 0.0 # 덩굴에 묶이거나 기절해서 제자리
 	position += dir * spd * delta + _knock * delta + separation * delta
 	separation = Vector2.ZERO
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
@@ -168,6 +168,12 @@ var burn_left := 0.0  # 화둔: 불탐. 0.5초마다 피해.
 var burn_dps := 0.0
 var _burn_tick := 0.0
 var root_left := 0.0  # 목둔: 묶임. 제자리에 고정된다(보스는 느려지기만).
+var stun_left := 0.0  # 검은토끼 분신술: 기절. 제자리에 멈춘다(보스는 짧게).
+
+
+func apply_stun(t: float) -> void:
+	stun_left = maxf(stun_left, t * (0.3 if is_boss else 1.0))
+	queue_redraw()
 
 
 func apply_root(t: float) -> void:
@@ -200,6 +206,9 @@ func _process(delta: float) -> void:
 		root_left -= delta
 		if root_left <= 0.0:
 			queue_redraw()
+	if stun_left > 0.0:
+		stun_left -= delta
+		queue_redraw()
 	if burn_left > 0.0:
 		burn_left -= delta
 		_burn_tick += delta
@@ -325,6 +334,13 @@ func _draw_status(inv: Vector2) -> void:
 		draw_set_transform(Vector2(0, radius * 0.6), 0.0, inv)
 		draw_arc(Vector2.ZERO, radius * 0.9, 0.2, PI - 0.2, 10, Color(0.3, 0.7, 0.25), 2.0)
 		draw_arc(Vector2(0, -3), radius * 0.8, 0.4, PI - 0.4, 10, Color(0.4, 0.8, 0.3), 1.5)
+	if stun_left > 0.0:
+		# 기절: 머리 위를 도는 작은 별 셋
+		draw_set_transform(Vector2(0, -radius - 4), 0.0, inv)
+		var t := Time.get_ticks_msec() / 1000.0
+		for i in 3:
+			var a := t * 6.0 + TAU * i / 3.0
+			draw_circle(Vector2(cos(a) * 6.0, sin(a) * 2.0), 1.5, Color(1.0, 0.9, 0.4))
 	# 머리 위 작은 상태 표시: 젖음(물방울), 불탐(불꽃)
 	var x := -4.0 if wet_left > 0.0 and burn_left > 0.0 else 0.0
 	if wet_left > 0.0:

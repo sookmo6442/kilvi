@@ -414,7 +414,7 @@ func use_skill() -> void:
 
 
 ## 검은토끼 분신술: 분신 2 → 4 → 8 → 16마리가 사방으로 고르게 흩어져 달려가고,
-## 적에게 닿거나 1초가 지나면 자폭한다. Lv.4는 거의 동시에 터지며 화면이 번쩍인다.
+## 적에게 닿거나 1초가 지나면 자폭한다. 폭발은 적을 밀쳐내고 1초 기절시킨다. Lv.4는 거의 동시에 터지며 화면이 번쩍인다.
 func _rabbit_clones() -> void:
 	skill_cooldown_left = skill_cooldown()
 	var c: Dictionary = GameData.CLONES
@@ -430,6 +430,9 @@ func _rabbit_clones() -> void:
 		cl.fuse = c.fuse * duration * (1.0 if skill_level >= 4 else randf_range(0.85, 1.15))
 		cl.damage = dmg
 		cl.radius = c.radius * area
+		cl.origin = position
+		cl.stun = c.stun
+		cl.push = c.push
 		cl.big_finish = skill_level >= 4 and i == 0
 		world.add_child(cl)
 	_spawn_puff(position)

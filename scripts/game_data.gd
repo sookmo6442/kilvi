@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.2"
+const VERSION := "0.24.3"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -109,7 +109,7 @@ const SKILLS := {
 	"flash": {"name": "섬광 베기", "key": "Q", "cooldown": 6.0,
 		"desc": "바라보는 방향으로 돌진하며 초승달 검기를 날린다. 검기는 적을 관통하고, 표식이 있는 적은 즉시 처형한다."},
 	"clones": {"name": "검은토끼 분신술", "key": "Q", "cooldown": 18.0,
-		"desc": "분신 2마리가 사방으로 흩어져 달려가고, 적에게 닿거나 1초 뒤 자폭한다. 강화할 때마다 분신이 배로 는다."},
+		"desc": "분신 2마리가 사방으로 흩어져 달려가 자폭한다. 폭발은 적을 멀리 밀쳐내고 1초 기절시킨다. 강화할 때마다 분신이 배로 는다."},
 	"log": {"name": "통나무 둔갑", "key": "자동", "cooldown": 25.0,
 		"desc": "맞는 순간 통나무를 남기고 빈자리로 이동. 통나무는 적을 2초간 모은 뒤 터진다."},
 	# 마을에서 배우는 스킬(나중에). village가 true면 판 시작 선택지에 안 나온다.
@@ -129,7 +129,7 @@ const SKILL_UPGRADES := {
 }
 
 ## 검은토끼 분신술 수치. fuse초 뒤(또는 적에 닿으면) 자폭, radius 범위에 damage. dmg_mult[lv]는 분신 하나의 피해 배율(분신이 배로 늘어도 총합이 너무 커지지 않게).
-const CLONES := {"fuse": 1.0, "speed": 200.0, "damage": 40.0, "radius": 40.0,
+const CLONES := {"fuse": 1.0, "speed": 200.0, "damage": 40.0, "radius": 40.0, "stun": 1.0, "push": 420.0,
 	"dmg_mult": [1.0, 1.0, 0.8, 0.65, 0.5]}
 
 ## 섬광 베기 수치
