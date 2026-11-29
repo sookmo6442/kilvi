@@ -168,6 +168,7 @@ var burn_left := 0.0  # 화둔: 불탐. 0.5초마다 피해.
 var burn_dps := 0.0
 var _burn_tick := 0.0
 var root_left := 0.0  # 목둔: 묶임. 제자리에 고정된다(보스는 느려지기만).
+var smoked_left := 0.0 # 연기탄 안에 있음(연막 저격 조합)
 var stun_left := 0.0  # 검은토끼 분신술: 기절. 제자리에 멈춘다(보스는 짧게).
 
 
@@ -209,6 +210,7 @@ func _process(delta: float) -> void:
 	if stun_left > 0.0:
 		stun_left -= delta
 		queue_redraw()
+	smoked_left = maxf(smoked_left - delta, 0.0)
 	if burn_left > 0.0:
 		burn_left -= delta
 		_burn_tick += delta

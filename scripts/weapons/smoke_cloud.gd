@@ -47,6 +47,7 @@ func _physics_process(delta: float) -> void:
 			var enemy := area as Enemy
 			if enemy != null and not enemy.dead:
 				enemy.slow_time = 0.6
+				enemy.smoked_left = 0.6 # 연막 저격: 연기 속 적
 				enemy.take_damage(damage)
 				if marks and not enemy.dead:
 					enemy.add_mark()

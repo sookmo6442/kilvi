@@ -26,4 +26,6 @@ func fire() -> void:
 		p.life = GameData.TECH.pierce.life * player.duration
 		p.size = GameData.TECH.pierce.size * player.area_visual() * lv_size()
 		p.heavy = true
+		p.mark_hunt = player.has_combo("kunai", "pierce")
+		p.fuse_light = player.has_combo("pierce", "bomb")
 		player.world.add_child(p)

@@ -191,6 +191,11 @@ func dash_cooldown() -> float:
 	return DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)
 
 
+## 두 기술을 모두 들었으면 조합이 켜진다
+func has_combo(a: String, b: String) -> bool:
+	return weapon_level(a) > 0 and weapon_level(b) > 0
+
+
 ## 비술 숙련: 비술 레벨 합에 따른 관통 보너스
 func secret_pierce() -> int:
 	var lv := 0

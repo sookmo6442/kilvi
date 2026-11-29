@@ -67,13 +67,28 @@ func _on_area_entered(area: Area2D) -> void:
 		enemy.take_damage(damage * PASS_DAMAGE, velocity.normalized() * 40.0)
 		return
 	_stuck = true
+	add_to_group("stuck_bombs")
 	_stuck_to = enemy
 	_fuse_left = fuse
 	_offset = (global_position - enemy.global_position).limit_length(enemy.radius * 0.6)
 	set_deferred("monitoring", false)
 
 
+## 도화선: 관통 쿠나이가 꿰뚫으면 바로 터진다
+func detonate() -> void:
+	if _stuck and not is_queued_for_deletion():
+		_fuse_left = 0.0
+		remove_from_group("stuck_bombs")
+		_explode()
+
+
+var _exploded := false
+
 func _explode() -> void:
+	if _exploded:
+		return
+	_exploded = true
+	remove_from_group("stuck_bombs")
 	var center := global_position
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var enemy := e as Enemy

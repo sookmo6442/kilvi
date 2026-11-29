@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.8"
+const VERSION := "0.24.9"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -34,7 +34,13 @@ const WEAPONS := {
 
 ## 조합: 같이 들면 서로 강해지는 기술. 레벨업 카드에서 이미 든 짝이 있으면 "조합" 표시가 붙고 더 자주 나온다.
 ## 인술: 수+뇌 감전, 수+목 성장, 화+목 들불. 체술: 셋 모두 한 번의 대시에 이어진다.
+## 비술: 도구끼리 맞물린다. 관통+기폭 도화선, 쿠나이+관통 표식 사냥, 연기+쿠나이 연막 저격.
+## 시작 무기 쿠나이와의 조합은 카드 표시만 하고 가중치는 올리지 않는다(누구나 쿠나이가 있으니까).
 const COMBOS := {
+	"kunai": ["pierce", "smoke"],
+	"pierce": ["kunai", "bomb"],
+	"bomb": ["pierce"],
+	"smoke": ["kunai"],
 	"water": ["thunder", "wood"],
 	"thunder": ["water"],
 	"wood": ["water", "fire"],
@@ -56,6 +62,9 @@ const COMBO_LIST := [
 	{"name": "반격 질주", "parts": "받아치기+질풍", "pair": ["counter", "gale"], "desc": "받아치면 대시가 바로 참"},
 	{"name": "반격 폭발", "parts": "받아치기+잔영", "pair": ["counter", "burst"], "desc": "받아친 자리가 터짐"},
 	{"name": "반격 분신", "parts": "받아치기+분신", "pair": ["counter", "clone"], "desc": "받아친 자리에 분신"},
+	{"name": "도화선", "parts": "관통 쿠나이+기폭", "pair": ["pierce", "bomb"], "desc": "꿰뚫린 기폭수리검이 바로 터짐"},
+	{"name": "표식 사냥", "parts": "쿠나이+관통 쿠나이", "pair": ["kunai", "pierce"], "desc": "표식 있는 적에 표식 +1"},
+	{"name": "연막 저격", "parts": "연기탄+쿠나이", "pair": ["smoke", "kunai"], "desc": "연기 속 적에게 쿠나이 2배"},
 ]
 
 ## 레벨업 카드 가중치. 기본 1에서 아래 배율을 곱한다.

@@ -667,6 +667,7 @@ func _roll_options() -> Array:
 			var partners: Array = GameData.COMBOS.get(id, []).filter(func(pid): return player.weapon_level(pid) > 0)
 			if not partners.is_empty():
 				o.combo = "조합: " + ", ".join(partners.map(func(pid): return GameData.WEAPONS[pid].name))
+			if partners.any(func(pid): return pid != "kunai"):
 				o.weight = W.combo
 			elif schools.has(d.get("school", "")):
 				o.weight = W.same_school
