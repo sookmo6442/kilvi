@@ -1,5 +1,5 @@
 extends Weapon
-## 기폭수리검: 아무 방향으로 날아가다 처음 닿은 적에게 박히고, 2초 뒤 폭발한다.
+## 기폭수리검: 아무 방향으로 날아가며 적을 꿰뚫고(관통 수만큼 지나가며 약한 피해), 그다음 적에게 박혀 2초 뒤 폭발한다.
 ## 매 레벨: 개수 +1, 폭발·수리검 크기 +10%, 폭발 피해 증가, 쿨타임 감소
 
 const BombProjectile := preload("res://scripts/weapons/bomb_shuriken_projectile.gd")
@@ -37,4 +37,5 @@ func fire() -> void:
 		p.damage = explosion_damage()
 		p.blast_radius = explosion_radius()
 		p.size = lv_size() * player.area_visual()
+		p.pass_through = 1 + player.secret_pierce()
 		player.world.add_child(p)

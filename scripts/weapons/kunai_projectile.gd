@@ -7,6 +7,7 @@ var pierce := 1
 var life := 1.2
 var crit := false
 var size := 1.0 # 공격 범위(검은 털)에 따라 커진다. 맞는 범위도 같이 커진다.
+var heavy := false # 관통 쿠나이: 더 길고 푸른 빛 꼬리
 var _spent := false
 
 
@@ -47,6 +48,13 @@ func _on_area_entered(area: Area2D) -> void:
 
 
 func _draw() -> void:
+	if heavy:
+		draw_line(Vector2(-22, 0), Vector2(-6, 0), Color(0.55, 0.8, 1.0, 0.45), 3.0)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(10, 0), Vector2(0, -2.6), Vector2(-3, 0), Vector2(0, 2.6)]), Color(0.92, 0.95, 1.0))
+		draw_line(Vector2(-3, 0), Vector2(-8, 0), Color(0.2, 0.2, 0.22), 2.5)
+		draw_arc(Vector2(-10, 0), 2.4, 0, TAU, 8, Color(0.55, 0.8, 1.0), 1.2)
+		return
 	if crit:
 		# 기습 치명타: 붉은 잔상
 		draw_line(Vector2(-18, 0), Vector2(-4, 0), Color(1.0, 0.2, 0.15, 0.6), 3.0)

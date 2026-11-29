@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.7"
+const VERSION := "0.24.8"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -17,10 +17,11 @@ const SCHOOLS := {
 }
 
 const WEAPONS := {
-	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 레벨마다 한 자루씩 늘어난다.", "max_level": 8},
+	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 레벨마다 한 자루씩 늘어난다. 적을 꿰뚫는다.", "max_level": 8},
+	"pierce": {"name": "관통 쿠나이", "school": "비술", "desc": "바라보는 방향으로 큰 쿠나이를 던진다. 모든 적을 꿰뚫고 멀리 날아간다.", "max_level": 8},
 	"shuriken": {"name": "표창", "school": "비술", "desc": "킬비 주위를 도는 표창.", "max_level": 8},
 	"smoke": {"name": "연기탄", "school": "비술", "desc": "발밑에 적을 느리게 하는 연기를 남긴다.", "max_level": 8},
-	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가 적에게 박히고, 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
+	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가며 적을 꿰뚫고 지나가다, 마지막 적에게 박혀 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
 	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고 검기가 하나씩 늘어나며, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
 	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 2레벨부터 레벨마다 지나온 잔영이 하나씩 더 터진다.", "max_level": 8},
 	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
@@ -74,6 +75,11 @@ const DASH_CD_PER_BODY_LV := 0.05
 const DASH_CD_MAX_CUT := 1.0
 const BODY_TECHS := ["gale", "burst", "clone", "counter"]
 
+## 비술 숙련: 비술 기술 레벨 합 PIERCE_PER_SECRET_LV마다 비술 투사체(쿠나이·기폭수리검) 관통 +1 (최대 +PIERCE_MAX_BONUS)
+const PIERCE_PER_SECRET_LV := 3
+const PIERCE_MAX_BONUS := 4
+const SECRET_TECHS := ["kunai", "shuriken", "smoke", "bomb", "pierce"]
+
 const PASSIVES := {
 	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
 	"fur": {"name": "검은 털", "school": "체술", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다. (표창 진화 재료)", "max_level": 5},
@@ -94,6 +100,8 @@ const TECH := {
 	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "life": 1.0, "life_lv": 0.1},
 	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
 	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
+	# 관통 쿠나이: 바라보는 방향, 무한 관통. spread는 여러 자루일 때 사이 각도
+	"pierce": {"damage": 12.0, "damage_lv": 4.0, "cooldown": 1.5, "cooldown_lv": -0.06, "speed": 420.0, "life": 1.1, "size": 1.6, "spread": 0.12},
 	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
 	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},

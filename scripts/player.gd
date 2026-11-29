@@ -15,6 +15,7 @@ const WEAPON_SCRIPTS := {
 	"shuriken": preload("res://scripts/weapons/shuriken.gd"),
 	"smoke": preload("res://scripts/weapons/smoke.gd"),
 	"bomb": preload("res://scripts/weapons/bomb_shuriken.gd"),
+	"pierce": preload("res://scripts/weapons/pierce_kunai.gd"),
 	"gale": preload("res://scripts/weapons/body_tech.gd"),
 	"burst": preload("res://scripts/weapons/body_tech.gd"),
 	"clone": preload("res://scripts/weapons/body_tech.gd"),
@@ -188,6 +189,14 @@ func dash_cooldown() -> float:
 	for id in GameData.BODY_TECHS:
 		lv += weapon_level(id)
 	return DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)
+
+
+## 비술 숙련: 비술 레벨 합에 따른 관통 보너스
+func secret_pierce() -> int:
+	var lv := 0
+	for id in GameData.SECRET_TECHS:
+		lv += weapon_level(id)
+	return mini(GameData.PIERCE_MAX_BONUS, lv / GameData.PIERCE_PER_SECRET_LV)
 
 
 func max_dash_charges() -> int:

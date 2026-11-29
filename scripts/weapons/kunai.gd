@@ -20,8 +20,9 @@ func _damage() -> float:
 	return (6.0 + 2.0 * (level - 1)) * player.might * (1.5 if evolved else 1.0)
 
 
+## 기본 2(한 마리 꿰뚫고 다음 적까지) + 5·8레벨 +1 + 비술 숙련
 func _pierce() -> int:
-	return 1 + (1 if level >= 5 else 0) + (1 if level >= 8 else 0)
+	return 2 + (1 if level >= 5 else 0) + (1 if level >= 8 else 0) + player.secret_pierce()
 
 
 func can_fire() -> bool:
@@ -67,7 +68,7 @@ func _storm_burst(mult: float, crit: bool) -> void:
 		p.position = player.global_position
 		p.velocity = Vector2.from_angle(_storm_angle + TAU * i / n) * 260.0
 		p.damage = _damage() * 0.6 * mult
-		p.pierce = 2 + (2 if crit else 0)
+		p.pierce = 2 + player.secret_pierce() + (2 if crit else 0)
 		p.crit = crit
 		p.life = 0.9 * player.duration
 		p.size = player.area_visual() * lv_size()
