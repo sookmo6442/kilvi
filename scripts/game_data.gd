@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.24.3"
+const VERSION := "0.24.4"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -137,21 +137,38 @@ const FLASH := {"dash_distance": 90.0, "dash_time": 0.14, "damage": 25.0, "boss_
 	"wave_speed": 480.0, "wave_life": 0.45, "wave_radius": 22.0}
 
 const ENEMIES := {
-	"wisp": {"name": "도깨비불", "hp": 4.0, "speed": 48.0, "damage": 5.0, "radius": 7.0, "xp": 1,
+	"wisp": {"name": "도깨비불", "hp": 4.0, "speed": 60.0, "damage": 5.0, "radius": 7.0, "xp": 1,
 		"color": Color(0.55, 0.8, 1.0), "behavior": "chase"},
-	"fox": {"name": "여우 자객", "hp": 14.0, "speed": 62.0, "damage": 8.0, "radius": 9.0, "xp": 2,
+	"fox": {"name": "여우 자객", "hp": 14.0, "speed": 66.0, "damage": 8.0, "radius": 9.0, "xp": 2,
 		"color": Color(0.95, 0.5, 0.2), "behavior": "charge"},
-	"crow": {"name": "까마귀 궁수", "hp": 12.0, "speed": 50.0, "damage": 6.0, "radius": 8.0, "xp": 3,
+	"crow": {"name": "까마귀 궁수", "hp": 12.0, "speed": 54.0, "damage": 6.0, "radius": 8.0, "xp": 3,
 		"color": Color(0.2, 0.2, 0.28), "behavior": "ranged"},
-	"turtle": {"name": "돌 거북", "hp": 70.0, "speed": 22.0, "damage": 12.0, "radius": 12.0, "xp": 6,
+	"turtle": {"name": "돌 거북", "hp": 70.0, "speed": 30.0, "damage": 12.0, "radius": 12.0, "xp": 6,
 		"color": Color(0.5, 0.55, 0.5), "behavior": "tank"},
-	"bat": {"name": "박쥐", "hp": 6.0, "speed": 85.0, "damage": 5.0, "radius": 6.0, "xp": 2,
+	"bat": {"name": "박쥐", "hp": 6.0, "speed": 100.0, "damage": 5.0, "radius": 6.0, "xp": 2,
 		"color": Color(0.35, 0.2, 0.4), "behavior": "swarm"},
-	"imp": {"name": "작은 도깨비", "hp": 22.0, "speed": 45.0, "damage": 9.0, "radius": 9.0, "xp": 3,
+	"imp": {"name": "작은 도깨비", "hp": 22.0, "speed": 54.0, "damage": 9.0, "radius": 9.0, "xp": 3,
 		"color": Color(0.75, 0.3, 0.3), "behavior": "chase", "split": "wisp"},
-	"ninja": {"name": "그림자 닌자", "hp": 30.0, "speed": 55.0, "damage": 10.0, "radius": 8.0, "xp": 5,
+	"ninja": {"name": "그림자 닌자", "hp": 30.0, "speed": 66.0, "damage": 10.0, "radius": 8.0, "xp": 5,
 		"color": Color(0.12, 0.12, 0.16), "behavior": "ninja"},
 }
+
+## 뱀서식 웨이브. [시작 초, 최소 마릿수, 간격(초), 간격마다 나오는 수].
+## 살아 있는 적이 최소 마릿수보다 적으면 곧바로 채우고, 그 위로는 간격마다 조금씩 더 나온다.
+## 그래서 많이 잡을수록 더 빨리 다시 몰려온다. 보스전 중에는 최소 마릿수가 절반.
+const WAVES := [
+	[0.0, 15, 0.5, 1],
+	[60.0, 30, 0.5, 2],
+	[120.0, 45, 0.5, 2],
+	[180.0, 60, 0.5, 3],
+	[240.0, 75, 0.5, 3],
+	[300.0, 90, 0.5, 4],
+	[420.0, 110, 0.5, 5],
+	[600.0, 140, 0.5, 6],
+	[900.0, 200, 0.5, 8],
+	[1200.0, 260, 0.5, 10],
+]
+const WAVE_FILL_PER_FRAME := 6 # 최소 마릿수를 채울 때 한 프레임에 최대 몇 마리
 
 ## 시간대별 등장 비율. [시작 초, {적: 가중치}] — 해당 시각 이후 가장 마지막 항목을 쓴다.
 const SPAWN_TABLE := [
@@ -198,6 +215,9 @@ const BOSSES := [
 	{"id": "moon_hunter", "time": 1200.0, "name": "달의 사냥꾼", "hp": 8000.0, "speed": 70.0, "damage": 25.0,
 		"radius": 14.0, "mark_limit": 25, "color": Color(0.9, 0.9, 1.0), "final": true},
 ]
+
+## 경험치 보석 획득량 배율
+const XP_MULT := 1.1
 
 static func xp_for_level(level: int) -> int:
 	var n := level - 1

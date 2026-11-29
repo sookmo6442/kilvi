@@ -56,6 +56,7 @@ func area_visual() -> float:
 
 var level := 1
 var xp := 0
+var _xp_frac := 0.0 # 경험치 배율로 생긴 소수점 나머지
 var xp_needed := GameData.xp_for_level(1)
 var pending_levelups := 0
 
@@ -588,7 +589,9 @@ func grant_levelups(count: int) -> void:
 func add_xp(amount: int) -> void:
 	if is_dead:
 		return
-	xp += amount
+	var gain := amount * GameData.XP_MULT + _xp_frac
+	xp += int(gain)
+	_xp_frac = gain - int(gain)
 	var gained := false
 	while xp >= xp_needed:
 		xp -= xp_needed

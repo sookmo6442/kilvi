@@ -309,22 +309,31 @@ func _skill_sections() -> Array:
 # --- 스폰 ---------------------------------------------------------------
 
 func _update_spawns(delta: float) -> void:
-	# 초당 스폰 수: 시작 2.2마리 → 1분 4마리 → 10분 약 20마리 → 20분 약 39마리. 보스전에는 절반.
-	var rate := 2.2 + time / 33.0
+	# 뱀서식: 최소 마릿수 아래로 떨어지면 바로 채우고, 그 위로는 간격마다 몇 마리씩 더 나온다.
+	var wave: Array = GameData.WAVES[0]
+	for row in GameData.WAVES:
+		if time >= row[0]:
+			wave = row
+	var minimum: int = wave[1]
+	var per_tick: int = wave[3]
 	if _boss != null:
-		rate *= 0.5
-	_spawn_acc += rate * delta
+		minimum /= 2
+		per_tick = maxi(per_tick / 2, 1)
 	var alive := get_tree().get_nodes_in_group("enemies").size()
-	while _spawn_acc >= 1.0:
-		_spawn_acc -= 1.0
-		if alive >= GameData.MAX_ENEMIES:
-			continue
+	var to_spawn := 0
+	_spawn_acc += delta
+	if _spawn_acc >= wave[2]:
+		_spawn_acc -= wave[2]
+		to_spawn += per_tick
+	to_spawn = maxi(to_spawn, mini(minimum - alive, GameData.WAVE_FILL_PER_FRAME))
+	to_spawn = mini(to_spawn, GameData.MAX_ENEMIES - alive)
+	while to_spawn > 0:
 		var id := _pick_enemy_type()
 		var pos := _random_edge_position()
 		var pack: int = GameData.ENEMIES[id].get("pack", 1)
 		for k in pack:
 			_spawn_enemy(id, pos + Vector2(randf_range(-14, 14), randf_range(-14, 14)))
-		alive += pack
+		to_spawn -= pack
 
 	# 포위 웨이브: 킬비를 둥글게 둘러싼다
 	if _ring_index < RING_WAVES.size() and time >= RING_WAVES[_ring_index][0]:
