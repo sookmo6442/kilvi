@@ -48,6 +48,9 @@ var duration := 1.0
 var extra_projectiles := 0
 var speed_mult := 1.0
 var pickup_mult := 1.0
+var cooldown_mult := 1.0 # 달빛 염주
+var damage_taken_mult := 1.0 # 두꺼운 가죽
+var xp_bonus := 1.0 # 네잎클로버
 
 
 ## 공격 범위가 눈에 보이도록 크기는 범위 증가분의 2배로 키운다.
@@ -193,7 +196,7 @@ func dash_cooldown() -> float:
 	var lv := 0
 	for id in GameData.BODY_TECHS:
 		lv += weapon_level(id)
-	return DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)
+	return (DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)) * cooldown_mult
 
 
 ## 두 기술을 모두 들었으면 조합이 켜진다
@@ -374,7 +377,7 @@ func _try_counter() -> bool:
 	if not counter_ready() or world == null:
 		return false
 	var lv := weapon_level("counter")
-	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown"))
+	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown")) * cooldown_mult
 	_invuln = maxf(_invuln, 0.5 if lv < 4 else 0.8)
 	var r := _body_tech("counter", "radius") * area * _body_size("counter")
 	var dmg := _body_tech("counter", "damage") * might
@@ -437,7 +440,7 @@ func _spawn_puff(at: Vector2) -> void:
 func skill_cooldown() -> float:
 	if skill_id == "":
 		return 1.0
-	return GameData.SKILLS[skill_id].cooldown * (1.0 - GameData.SKILL_CD_CUT_PER_LV * (skill_level - 1))
+	return GameData.SKILLS[skill_id].cooldown * (1.0 - GameData.SKILL_CD_CUT_PER_LV * (skill_level - 1)) * cooldown_mult
 
 
 ## Q 키로 쓰는 스킬. 자동 스킬(통나무 둔갑)은 여기서 아무것도 하지 않는다.
@@ -611,7 +614,7 @@ func take_damage(amount: float) -> void:
 		return
 	if _try_substitution():
 		return
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - amount * damage_taken_mult, 0.0)
 	Sfx.play("hurt")
 	_invuln = INVULN_TIME
 	hp_changed.emit(hp, max_hp)
@@ -634,7 +637,7 @@ func grant_levelups(count: int) -> void:
 func add_xp(amount: int) -> void:
 	if is_dead:
 		return
-	var gain := amount * GameData.XP_MULT + _xp_frac
+	var gain := amount * GameData.XP_MULT * xp_bonus + _xp_frac
 	xp += int(gain)
 	_xp_frac = gain - int(gain)
 	var gained := false
@@ -686,10 +689,20 @@ func evolve_weapon(id: String) -> void:
 
 func add_passive(id: String) -> void:
 	passives[id] = passive_level(id) + 1
+	var S: Dictionary = GameData.PASSIVE_STATS
 	match id:
-		"wraps": extra_projectiles += 1
-		"fur": area += 0.10
-		"collar": duration += 0.15
-		"charm": might += 0.10
-		"legs": speed_mult += 0.08
-		"ears": pickup_mult += 0.25
+		"wraps": extra_projectiles += int(S.wraps)
+		"fur": area += S.fur
+		"collar": duration += S.collar
+		"charm": might += S.charm
+		"legs": speed_mult += S.legs
+		"ears": pickup_mult += S.ears
+		"pouch":
+			max_hp += S.pouch
+			hp += S.pouch
+			hp_changed.emit(hp, max_hp)
+		"hide": damage_taken_mult = maxf(0.3, damage_taken_mult - S.hide)
+		"moon": cooldown_mult = maxf(0.5, cooldown_mult - S.moon)
+		"clover":
+			xp_bonus += S.clover_xp
+			Enemy.crit_chance += S.clover_crit

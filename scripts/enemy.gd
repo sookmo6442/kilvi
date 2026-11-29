@@ -18,6 +18,8 @@ var behavior := "chase"
 var dead := false
 ## 달빛 모래: 0보다 크면 모든 적과 적 탄이 멈춘다(main이 줄인다).
 static var frozen_left := 0.0
+## 킬비의 치명타 확률 (네잎클로버). 치명타는 피해 2배. 판 시작 때 0으로.
+static var crit_chance := 0.0
 var slow_time := 0.0
 
 ## 암살 표식: 쿠나이에 맞을 때마다 1개. mark_limit개가 되면 즉시 처형.
@@ -37,6 +39,7 @@ var separation := Vector2.ZERO
 
 var _knock := Vector2.ZERO
 var _flash := 0.0
+var _crit := 0.0 # 치명타를 맞으면 잠깐 노랗게 번쩍
 var _t := 0.0
 var _charge_timer := 0.0
 var _charge_dir := Vector2.ZERO
@@ -189,6 +192,10 @@ func _physics_process(delta: float) -> void:
 		_flash -= delta
 		if _flash <= 0.0:
 			queue_redraw()
+	if _crit > 0.0:
+		_crit -= delta
+		if _crit <= 0.0:
+			queue_redraw()
 	# 좌우 방향 + 살랑임
 	var flip := -1.0 if to_player.x < 0.0 else 1.0
 	scale = Vector2(flip, 1.0 + sin(_t * 8.0) * 0.06) * size_mult
@@ -257,6 +264,9 @@ func _process(delta: float) -> void:
 func take_damage(amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead:
 		return
+	if crit_chance > 0.0 and amount < hp and randf() < crit_chance:
+		amount *= 2.0
+		_crit = 0.15
 	hp -= amount
 	_knock += knockback * (1.0 - knock_resist)
 	_flash = 0.08
@@ -299,7 +309,7 @@ func _draw() -> void:
 		var blink := 0.35 + 0.35 * sin(_t * 30.0)
 		draw_line(Vector2.ZERO, local, Color(1.0, 0.2, 0.15, blink), 2.0)
 		draw_circle(local, 3.0, Color(1.0, 0.2, 0.15, blink))
-	var c := Color.WHITE if _flash > 0.0 else color
+	var c := Color(1.0, 0.9, 0.2) if _crit > 0.0 else (Color.WHITE if _flash > 0.0 else color)
 	if type_id == "wisp":
 		draw_circle(Vector2.ZERO, radius, c)
 		draw_colored_polygon(PackedVector2Array([

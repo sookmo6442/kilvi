@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.4"
+const VERSION := "0.25.5"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -73,7 +73,6 @@ const CARD_WEIGHT := {
 	"combo": 3.0,          # 이미 든 기술과 조합되는 새 기술
 	"same_school": 2.0,    # 이미 든 기술(시작 쿠나이 제외)과 같은 갈래의 새 기술
 	"owned_passive": 1.5,  # 이미 든 패시브의 레벨업
-	"passive_school": 1.5, # 이미 든 기술과 같은 갈래의 새 패시브
 }
 
 ## 첫 레벨업: 갈래마다 새 기술 하나씩(무작위) 3장을 보여 주고 하나를 고른다. 시작 무기는 쿠나이.
@@ -89,13 +88,29 @@ const PIERCE_PER_SECRET_LV := 3
 const PIERCE_MAX_BONUS := 4
 const SECRET_TECHS := ["kunai", "shuriken", "smoke", "bomb", "pierce"]
 
+## 패시브: 갈래가 없다. 어느 빌드에나 쓰이는 능력치만 올린다. 카드에는 PASSIVE_TAG로 표시.
+## 효과 수치는 PASSIVE_STATS[id] (1레벨당). 짝 패시브(진화 재료)는 EVOLUTIONS 참고.
+const PASSIVE_TAG := "패시브"
+const PASSIVE_COLOR := Color(0.72, 0.72, 0.72)
+## 한 번의 레벨업 카드 3장 중 패시브는 최대 이만큼 (기술 칸이 다 차면 제한 없음)
+const PASSIVE_CARD_MAX := 1
 const PASSIVES := {
-	"wraps": {"name": "손목 붕대", "school": "비술", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 5},
-	"fur": {"name": "검은 털", "school": "체술", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다. (표창 진화 재료)", "max_level": 5},
-	"collar": {"name": "스파이크 목걸이", "school": "인술", "desc": "지속시간 +15%. 인술의 불탐·젖음·덩굴과 연기탄이 오래 남는다.", "max_level": 5},
-	"charm": {"name": "주황 부적", "school": "인술", "desc": "공격력 +10%", "max_level": 5},
-	"legs": {"name": "단련된 다리", "school": "체술", "desc": "이동 속도 +8%", "max_level": 5},
-	"ears": {"name": "긴 귀", "school": "체술", "desc": "획득 범위 +25%", "max_level": 5},
+	"charm": {"name": "주황 부적", "desc": "공격력 +10%  (기폭수리검 진화 재료 예정)", "max_level": 5},
+	"legs": {"name": "단련된 다리", "desc": "이동 속도 +8%", "max_level": 5},
+	"fur": {"name": "검은 털", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다.  (표창 진화 재료)", "max_level": 5},
+	"collar": {"name": "스파이크 목걸이", "desc": "지속시간 +15%. 불탐·젖음·덩굴과 연기가 오래 남는다.  (연기탄 진화 재료)", "max_level": 5},
+	"wraps": {"name": "손목 붕대", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 3},
+	"ears": {"name": "긴 귀", "desc": "획득 범위 +25%", "max_level": 5},
+	"pouch": {"name": "당근 주머니", "desc": "최대 체력 +20 (얻는 즉시 그만큼 회복)", "max_level": 5},
+	"hide": {"name": "두꺼운 가죽", "desc": "받는 피해 -6%", "max_level": 5},
+	"moon": {"name": "달빛 염주", "desc": "모든 쿨타임 -6% (기술·대시·특수 스킬)", "max_level": 5},
+	"clover": {"name": "네잎클로버", "desc": "경험치 +8%, 치명타 확률 +3% (치명타는 피해 2배)", "max_level": 5},
+}
+
+## 패시브 1레벨당 오르는 값
+const PASSIVE_STATS := {
+	"charm": 0.10, "legs": 0.08, "fur": 0.10, "collar": 0.15, "wraps": 1, "ears": 0.25,
+	"pouch": 20.0, "hide": 0.06, "moon": 0.06, "clover_xp": 0.08, "clover_crit": 0.03,
 }
 
 ## 모든 기술 공통: 레벨이 오를 때마다 투사체 +1, 크기 +SIZE_PER_LEVEL(10%).

@@ -43,6 +43,7 @@ var _last_hitstop := -1.0
 func _ready() -> void:
 	randomize()
 	Enemy.frozen_left = 0.0 # 다시 하기 때 남아 있지 않게
+	Enemy.crit_chance = 0.0
 	_setup_input()
 	_fit_window()
 
@@ -286,6 +287,12 @@ func _pct(mult: float) -> String:
 	return "+%d%%" % p if p > 0 else "-"
 
 
+## 줄어드는 배율: 0.88 → "-12%"
+func _pct_down(mult: float) -> String:
+	var p := roundi((1.0 - mult) * 100.0)
+	return "-%d%%" % p if p > 0 else "-"
+
+
 ## 왼쪽: 레벨과 능력치
 func _status_rows() -> Dictionary:
 	var p := player
@@ -300,7 +307,24 @@ func _status_rows() -> Dictionary:
 		["이동 속도", _pct(p.speed_mult)],
 		["획득 범위", _pct(p.pickup_mult)],
 		["대시 충전", str(p.max_dash_charges())],
-	]}
+	] + _extra_status_rows()}
+
+
+## 새 패시브(당근 주머니·두꺼운 가죽·달빛 염주·네잎클로버) 능력치는 올랐을 때만 보인다 (상태 칸이 너무 길어지지 않게)
+func _extra_status_rows() -> Array:
+	var p := player
+	var rows := []
+	if p.passive_level("pouch") > 0:
+		rows.append(["최대 체력", str(roundi(p.max_hp))])
+	if p.damage_taken_mult < 1.0:
+		rows.append(["받는 피해", _pct_down(p.damage_taken_mult)])
+	if p.cooldown_mult < 1.0:
+		rows.append(["쿨타임", _pct_down(p.cooldown_mult)])
+	if p.xp_bonus > 1.0:
+		rows.append(["경험치", _pct(p.xp_bonus)])
+	if Enemy.crit_chance > 0.0:
+		rows.append(["치명타", "%d%%" % roundi(Enemy.crit_chance * 100.0)])
+	return rows
 
 
 ## 왼쪽 아래: 지금 켜진 조합 (두 기술을 모두 들었을 때)
@@ -698,15 +722,32 @@ func _roll_options() -> Array:
 		if lv == 0 and player.passives.size() >= GameData.MAX_PASSIVES:
 			continue
 		if lv < d.max_level:
-			var o := _option("passive", id, d.name, _lv_text("패시브 ", lv, d.max_level), d.desc, d.get("school", ""), _lv_badge(lv, d.max_level))
-			o.weight = W.owned_passive if lv > 0 else (W.passive_school if schools.has(d.get("school", "")) else 1.0)
+			var o := _option("passive", id, d.name, _lv_text("", lv, d.max_level), d.desc, GameData.PASSIVE_TAG, _lv_badge(lv, d.max_level))
+			o.weight = W.owned_passive if lv > 0 else 1.0
 			pool.append(o)
 	# 가중치 뽑기: 키 = randf()^(1/가중치), 큰 순서대로
 	for o in pool:
 		o.key = pow(randf(), 1.0 / o.get("weight", 1.0))
 	pool.sort_custom(func(x, y): return x.key > y.key)
 	_levelups_rolled += 1
-	var options := pool.slice(0, 3)
+	# 패시브는 3장 중 PASSIVE_CARD_MAX장까지 (기술 칸이 다 찼거나 기술 카드가 모자라면 나머지를 패시브로 채운다)
+	var options := []
+	var skipped := []
+	var passive_cap := 3 if player.weapons.size() >= GameData.MAX_WEAPONS else GameData.PASSIVE_CARD_MAX
+	var passive_n := 0
+	for o in pool:
+		if options.size() >= 3:
+			break
+		if o.kind == "passive":
+			if passive_n >= passive_cap:
+				skipped.append(o)
+				continue
+			passive_n += 1
+		options.append(o)
+	for o in skipped:
+		if options.size() >= 3:
+			break
+		options.append(o)
 	if options.is_empty():
 		options = [_option("heal", "", "당근", "회복", "체력 30 회복")]
 	return options

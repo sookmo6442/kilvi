@@ -208,7 +208,7 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 			_schools[i].text = school
 			_schools[i].visible = school != ""
 			_colons[i].visible = school != ""
-			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, UiStyle.ORANGE))
+			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, GameData.PASSIVE_COLOR if school == GameData.PASSIVE_TAG else UiStyle.ORANGE))
 			_badges[i].text = o.get("badge", "")
 			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
 			_scrolls[i].scroll_vertical = 0
