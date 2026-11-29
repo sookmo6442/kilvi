@@ -143,6 +143,11 @@ func setup_skill(id: String, skill_name: String, key: String) -> void:
 	_skill_slot.visible = true
 
 
+func set_skill_level(lv: int) -> void:
+	_skill_slot.set_level(lv)
+	_skill_label.text = "%s Lv.%d" % [_skill_label.text.split(" Lv.")[0], lv]
+
+
 func set_skill(left: float, total: float) -> void:
 	if not _skill_slot.visible:
 		return

@@ -5,6 +5,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const GemScript := preload("res://scripts/xp_gem.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const SkillSlot := preload("res://scripts/ui/skill_slot.gd")
 const LevelUpScript := preload("res://scripts/ui/level_up_ui.gd")
 const MenuScript := preload("res://scripts/ui/menu_panel.gd")
 const BackgroundScript := preload("res://scripts/background.gd")
@@ -93,6 +94,8 @@ func _open_skill_select() -> void:
 	var focus := 0
 	for id in GameData.SKILLS:
 		var d: Dictionary = GameData.SKILLS[id]
+		if d.get("village", false):
+			continue # 마을에서 배우는 스킬은 아직 안 나온다
 		if id == last_skill:
 			focus = options.size()
 		options.append(_option("skill", id, d.name, "%s · 쿨타임 %d초" % [d.key, int(d.cooldown)], "%s\n쿨타임 %d초" % [d.desc, int(d.cooldown)], "", d.key))
@@ -280,7 +283,7 @@ func _skill_sections() -> Array:
 	if p.skill_id != "":
 		var sk: Dictionary = GameData.SKILLS[p.skill_id]
 		sections.append({"title": "특수 스킬", "tiles": [
-			{"id": p.skill_id, "name": sk.name, "corner": sk.key, "border": UiStyle.ORANGE}]})
+			{"id": p.skill_id, "name": sk.name, "corner": "Lv.%d" % p.skill_level, "border": SkillSlot.level_color(p.skill_level)}]})
 	var tiles := []
 	for id in p.weapons:
 		var w = p.weapons[id]
@@ -401,7 +404,11 @@ func _on_boss_killed(b: Boss) -> void:
 		_finish.call_deferred(true)
 		return
 	hud.flash_message("%s 처치!" % b.boss_name)
-	drop_chest(b.global_position)
+	# 중간 보스 보상: 비전서(특수 스킬 강화). 이미 최대 단계면 보물 상자
+	if player.skill_id != "" and player.skill_level < GameData.SKILL_MAX_LEVEL:
+		drop_item("scroll", b.global_position)
+	else:
+		drop_chest(b.global_position)
 	drop_item("bell", b.global_position + Vector2(26, 0)) # 중간 보스는 모우의 방울 확정
 
 
@@ -434,7 +441,7 @@ func drop_item(kind: String, pos: Vector2) -> void:
 func random_item() -> String:
 	if player.hp < player.max_hp * 0.5 and randf() < 0.5:
 		return "carrot"
-	var ids := GameData.ITEMS.keys()
+	var ids := GameData.ITEMS.keys().filter(func(k): return not GameData.ITEMS[k].get("boss_only", false))
 	return ids[randi() % ids.size()]
 
 
@@ -469,6 +476,30 @@ func _on_item_picked(kind: String) -> void:
 			Enemy.frozen_left = GameData.SAND_TIME
 		"carrot":
 			player.heal(GameData.CARROT_HEAL)
+		"scroll":
+			_upgrade_skill()
+
+
+## 비전서: 특수 스킬 한 단계 강화. 잠깐 느려지며 번쩍이고, 바뀐 점이 화면에 뜬다.
+func _upgrade_skill() -> void:
+	if player.skill_id == "" or player.skill_level >= GameData.SKILL_MAX_LEVEL:
+		return
+	player.skill_level += 1
+	player.skill_cooldown_left = 0.0
+	var lv := player.skill_level
+	var d: Dictionary = GameData.SKILLS[player.skill_id]
+	hud.set_skill_level(lv)
+	hud.flash_message("%s Lv.%d!\n%s" % [d.name, lv, GameData.SKILL_UPGRADES[player.skill_id].get(lv, "")])
+	post_fx.execution_flash(0.6 + 0.3 * lv)
+	hud.flash_screen(Color(1.0, 0.85, 0.3, 0.12 + 0.05 * lv))
+	_slowmo(0.25, 0.5 + 0.15 * lv)
+
+
+func _slowmo(scale: float, real_seconds: float) -> void:
+	Engine.time_scale = scale
+	await get_tree().create_timer(real_seconds, true, false, true).timeout
+	if Engine.time_scale == scale:
+		Engine.time_scale = 1.0
 
 
 func _on_weapon_evolved(id: String) -> void:

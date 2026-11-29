@@ -14,6 +14,8 @@ var _key := ""
 var _left := 0.0
 var _total := 1.0
 var _flash := 0.0
+var _level := 1
+var _t := 0.0
 
 
 func _init() -> void:
@@ -30,6 +32,20 @@ func setup(id: String, skill_name: String, key: String) -> void:
 	queue_redraw()
 
 
+## 특수 스킬 단계별 테두리 색: Lv.1 주황 → Lv.2 흰색 → Lv.3 붉은 주황 → Lv.4 금색(반짝임)
+static func level_color(lv: int) -> Color:
+	match lv:
+		2: return Color(0.95, 0.95, 1.0)
+		3: return Color(1.0, 0.45, 0.2)
+		4: return Color(1.0, 0.85, 0.3)
+	return UiStyle.ORANGE
+
+
+func set_level(lv: int) -> void:
+	_level = lv
+	_flash = 0.8
+
+
 func set_cooldown(left: float, total: float) -> void:
 	if _left > 0.0 and left <= 0.0:
 		_flash = 0.35
@@ -39,6 +55,7 @@ func set_cooldown(left: float, total: float) -> void:
 
 func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta, 0.0)
+	_t += delta
 	queue_redraw()
 
 
@@ -66,8 +83,11 @@ func _draw() -> void:
 		_text_center(font, str(ceili(_left)), c + Vector2(0, 1), 12, Color.WHITE)
 		draw_rect(r, BORDER.darkened(0.4), false, 1.0)
 	else:
-		var col := UiStyle.ORANGE.lerp(Color.WHITE, _flash / 0.35)
+		var col := level_color(_level).lerp(Color.WHITE, clampf(_flash / 0.35, 0.0, 1.0))
 		draw_rect(r, col, false, 1.0 + (2.0 if _flash > 0.0 else 1.0))
+		if _level >= 4:
+			# 금색: 바깥으로 은은한 빛
+			draw_rect(r.grow(2), Color(col, 0.3 + 0.2 * sin(_t * 5.0)), false, 1.0)
 
 	# 키 표시: 오른쪽 아래 모서리의 작은 딱지
 	if _key != "":

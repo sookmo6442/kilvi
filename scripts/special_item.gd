@@ -9,7 +9,7 @@ signal picked(kind: String)
 const LIFE := 30.0
 const PICK_RADIUS := 16.0
 
-var kind := "carrot" # bell, charm, sand, carrot
+var kind := "carrot" # bell, charm, sand, carrot, scroll
 var player: Player
 var _t := 0.0
 var _life := LIFE
@@ -64,6 +64,13 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(-3, y - 4), Vector2(3, y - 4), Vector2(1, y - 1), Vector2(-1, y - 1)]), Color(0.65, 0.7, 0.85))
 			draw_line(Vector2(-3, y - 2), Vector2(3, y - 2), Color(0.4, 0.55, 1.0), 1.5)
 			draw_circle(Vector2(-2, y + 2), 1.0, Color(0.6, 0.8, 1.0))
+		"scroll": # 비전서: 금빛 두루마리
+			draw_circle(Vector2(0, y), 15.0 + sin(_t * 6.0) * 2.0, Color(1.0, 0.85, 0.3, 0.18))
+			draw_rect(Rect2(-7, y - 4, 14, 8), Color(0.98, 0.92, 0.7))
+			draw_rect(Rect2(-9, y - 5, 3, 10), Color(0.75, 0.15, 0.15))
+			draw_rect(Rect2(6, y - 5, 3, 10), Color(0.75, 0.15, 0.15))
+			draw_line(Vector2(-3, y - 1), Vector2(3, y - 1), Color(0.85, 0.6, 0.1), 1.0)
+			draw_line(Vector2(-3, y + 1), Vector2(2, y + 1), Color(0.85, 0.6, 0.1), 1.0)
 		"carrot": # 당근
 			draw_colored_polygon(PackedVector2Array([Vector2(-4, y - 3), Vector2(4, y - 3), Vector2(0, y + 9)]), Color(1.0, 0.55, 0.15))
 			draw_line(Vector2(0, y - 3), Vector2(-3, y - 9), Color(0.3, 0.75, 0.3), 2.0)

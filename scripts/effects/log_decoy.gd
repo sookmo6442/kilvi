@@ -5,11 +5,14 @@ const LIFE := 2.0
 const BLAST_RADIUS := 56.0
 
 var player: Player
+var level := 1 # 통나무 둔갑 단계
+var _blast := BLAST_RADIUS
 var _life := LIFE
 
 
 func _ready() -> void:
 	z_index = 0
+	_blast = BLAST_RADIUS * (1.4 if level >= 3 else 1.0) * (1.4 if level >= 4 else 1.0)
 
 
 func _process(delta: float) -> void:
@@ -20,14 +23,29 @@ func _process(delta: float) -> void:
 
 
 func _explode() -> void:
-	var dmg := 20.0 * (player.might if player else 1.0)
+	var dmg := 20.0 * (player.might if player else 1.0) * (1.5 if level >= 3 else 1.0) * (2.0 if level >= 4 else 1.0)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var enemy := e as Enemy
 		if enemy == null or enemy.dead:
 			continue
 		var to: Vector2 = enemy.global_position - global_position
-		if to.length() < BLAST_RADIUS:
+		if to.length() < _blast:
 			enemy.take_damage(dmg, to.normalized() * 200.0)
+			if level >= 3 and not enemy.dead:
+				enemy.apply_burn(3.0, 6.0)
+	if level >= 3:
+		var fx: Node2D = preload("res://scripts/effects/explosion.gd").new()
+		fx.position = position
+		fx.radius = _blast
+		fx.color = Color(1.0, 0.5, 0.15)
+		get_parent().add_child(fx)
+	if level >= 4:
+		# 거대 통나무가 떨어져 한 번 더 쿵
+		var giant: Node2D = preload("res://scripts/effects/giant_log.gd").new()
+		giant.position = position
+		giant.damage = dmg * 1.5
+		giant.radius = _blast * 1.3
+		get_parent().add_child(giant)
 	var puff := preload("res://scripts/effects/smoke_puff.gd").new()
 	puff.position = position
 	puff.scale = Vector2.ONE * 2.5
@@ -47,4 +65,4 @@ func _draw() -> void:
 	draw_line(Vector2(6, -2), Vector2(10, -6), Color(0.4, 0.25, 0.13), 2.0)
 	# 터지기 직전 범위 표시
 	if _life < 0.6:
-		draw_arc(Vector2.ZERO, BLAST_RADIUS, 0, TAU, 32, Color(1.0, 0.62, 0.1, 0.5 * (1.0 - _life / 0.6)), 1.0)
+		draw_arc(Vector2.ZERO, _blast, 0, TAU, 32, Color(1.0, 0.62, 0.1, 0.5 * (1.0 - _life / 0.6)), 1.0)

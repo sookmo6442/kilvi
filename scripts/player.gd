@@ -75,6 +75,7 @@ var ambush_ready := false
 
 ## 특수 스킬: 판마다 1개. GameData.SKILLS의 id.
 var skill_id := ""
+var skill_level := 1 # 특수 스킬 단계 (보스 비전서로 오른다)
 var skill_cooldown_left := 0.0
 ## 통나무 둔갑으로 남긴 통나무. 살아 있는 동안 적이 이쪽으로 몰려간다.
 var decoy: Node2D = null
@@ -391,7 +392,9 @@ func _spawn_puff(at: Vector2) -> void:
 
 
 func skill_cooldown() -> float:
-	return GameData.SKILLS[skill_id].cooldown if skill_id != "" else 1.0
+	if skill_id == "":
+		return 1.0
+	return GameData.SKILLS[skill_id].cooldown * (1.0 - GameData.SKILL_CD_CUT_PER_LV * (skill_level - 1))
 
 
 ## Q 키로 쓰는 스킬. 자동 스킬(통나무 둔갑)은 여기서 아무것도 하지 않는다.
@@ -406,9 +409,39 @@ func use_skill() -> void:
 		_spawn_puff(position)
 	elif skill_id == "flash":
 		_flash_slash()
+	elif skill_id == "clones":
+		_rabbit_clones()
+
+
+## 검은토끼 분신술: 킬비 둘레에 분신이 2 → 4 → 8 → 16마리 나와 검기를 날린다.
+func _rabbit_clones() -> void:
+	skill_cooldown_left = skill_cooldown()
+	var c: Dictionary = GameData.CLONES
+	var n := 2 << (skill_level - 1) # 2, 4, 8, 16
+	var dmg: float = c.damage * c.dmg_mult[skill_level] * might
+	for i in n:
+		var ring := i / 8
+		var in_ring := mini(8, n - ring * 8)
+		var a := TAU * float(i % 8) / in_ring + ring * 0.4
+		var cl: Node2D = preload("res://scripts/effects/rabbit_clone.gd").new()
+		cl.player = self
+		cl.offset = Vector2.from_angle(a) * (36.0 + ring * 26.0)
+		cl.life = c.life * duration
+		cl.interval = c.interval
+		cl.first_delay = 0.1 + 0.6 * float(i) / n
+		cl.damage = dmg
+		cl.final_volley = skill_level >= 4
+		cl.facing_x = 1.0 if cos(a) >= 0.0 else -1.0
+		world.add_child(cl)
+	_spawn_puff(position)
+	if skill_level >= 3:
+		var m := get_tree().current_scene
+		if m and m.has_method("_hitstop"):
+			m._hitstop(0.05)
 
 
 ## 섬광 베기: 바라보는 방향으로 빠르게 돌진하며 초승달 검기를 날린다.
+## Lv.2 검기 두 갈래 / Lv.3 돌진한 길에 잔상 베기 / Lv.4 월광: 큰 금빛 초승달 셋과 화면 섬광
 func _flash_slash() -> void:
 	var f: Dictionary = GameData.FLASH
 	skill_cooldown_left = skill_cooldown()
@@ -416,13 +449,50 @@ func _flash_slash() -> void:
 	_dash_time = f.dash_time
 	_dash_speed = f.dash_distance / f.dash_time
 	_invuln = maxf(_invuln, f.dash_time + 0.15)
-	var wave := preload("res://scripts/effects/flash_wave.gd").new()
-	wave.position = position
-	wave.direction = facing
-	wave.damage = f.damage * might
-	wave.size = area_visual()
-	wave.life = f.wave_life * duration
-	world.add_child(wave)
+	var angles := [0.0]
+	if skill_level == 2 or skill_level == 3:
+		angles = [-0.2, 0.2]
+	elif skill_level >= 4:
+		angles = [-0.35, 0.0, 0.35]
+	for off in angles:
+		var wave := preload("res://scripts/effects/flash_wave.gd").new()
+		wave.position = position
+		wave.direction = facing.rotated(off)
+		wave.damage = f.damage * might
+		wave.size = area_visual() * (1.4 if skill_level >= 4 else 1.0)
+		wave.life = f.wave_life * duration
+		if skill_level >= 4:
+			wave.tint = Color(1.0, 0.85, 0.35)
+		world.add_child(wave)
+	if skill_level >= 3:
+		_flash_trail_slashes.call_deferred(position, position + facing * f.dash_distance)
+	if skill_level >= 4:
+		var m := get_tree().current_scene
+		if m:
+			m.post_fx.execution_flash(0.7)
+			m.hud.flash_screen(Color(1.0, 0.9, 0.5, 0.35))
+
+
+## 섬광 베기 Lv.3: 돌진한 길을 따라 잔상이 차례로 벤다.
+func _flash_trail_slashes(from: Vector2, to: Vector2) -> void:
+	var dmg: float = GameData.FLASH.damage * 0.8 * might
+	for i in 4:
+		await get_tree().create_timer(0.05).timeout
+		if world == null:
+			return
+		var at := from.lerp(to, (i + 0.5) / 4.0)
+		var fx: Node2D = SlashArc.new()
+		fx.position = at
+		fx.radius = 22.0 * area_visual()
+		fx.start_angle = randf() * TAU
+		fx.sweep = 2.4
+		fx.duration = 0.08
+		fx.color = Color(0.75, 0.9, 1.0)
+		world.add_child(fx)
+		for e in get_tree().get_nodes_in_group("enemies"):
+			var enemy := e as Enemy
+			if enemy and not enemy.dead and enemy.global_position.distance_to(at) < fx.radius + enemy.radius * enemy.size_mult:
+				enemy.take_damage(dmg, (enemy.global_position - at).normalized() * 90.0)
 
 
 ## 통나무 둔갑: 맞는 순간 통나무를 남기고 빈자리로 순간이동한다.
@@ -430,11 +500,16 @@ func _try_substitution() -> bool:
 	if skill_id != "log" or skill_cooldown_left > 0.0:
 		return false
 	skill_cooldown_left = skill_cooldown()
-	var log_node: Node2D = preload("res://scripts/effects/log_decoy.gd").new()
-	log_node.position = position
-	log_node.player = self
-	world.add_child(log_node)
-	decoy = log_node
+	# Lv.2 통나무 2개 / Lv.3 폭발이 커지고 불이 붙는다 / Lv.4 하늘에서 거대 통나무
+	var logs := 2 if skill_level >= 2 else 1
+	for i in logs:
+		var log_node: Node2D = preload("res://scripts/effects/log_decoy.gd").new()
+		log_node.position = position + (Vector2.from_angle(randf() * TAU) * 36.0 if i > 0 else Vector2.ZERO)
+		log_node.player = self
+		log_node.level = skill_level
+		world.add_child(log_node)
+		if i == 0:
+			decoy = log_node
 	_spawn_puff(position)
 	position = _find_escape_spot()
 	_spawn_puff(position)

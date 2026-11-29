@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.23"
+const VERSION := "0.24"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -108,11 +108,29 @@ const EVOLUTIONS := {
 const SKILLS := {
 	"flash": {"name": "섬광 베기", "key": "Q", "cooldown": 6.0,
 		"desc": "바라보는 방향으로 돌진하며 초승달 검기를 날린다. 검기는 적을 관통하고, 표식이 있는 적은 즉시 처형한다."},
-	"stealth": {"name": "그림자 은신", "key": "Q", "cooldown": 20.0,
-		"desc": "2초간 사라진다. 적은 마지막 자리로 몰리고, 은신 후 첫 쿠나이는 3배 치명타."},
+	"clones": {"name": "검은토끼 분신술", "key": "Q", "cooldown": 18.0,
+		"desc": "분신 2마리가 나타나 4초 동안 가까운 적에게 초승달 검기를 날린다. 강화할 때마다 분신이 배로 는다."},
 	"log": {"name": "통나무 둔갑", "key": "자동", "cooldown": 25.0,
 		"desc": "맞는 순간 통나무를 남기고 빈자리로 이동. 통나무는 적을 2초간 모은 뒤 터진다."},
+	# 마을에서 배우는 스킬(나중에). village가 true면 판 시작 선택지에 안 나온다.
+	"stealth": {"name": "그림자 은신", "key": "Q", "cooldown": 20.0, "village": true,
+		"desc": "2초간 사라진다. 적은 마지막 자리로 몰리고, 은신 후 첫 쿠나이는 3배 치명타."},
 }
+
+## 특수 스킬 강화: 중간 보스를 잡으면 비전서가 떨어지고, 주우면 한 단계 오른다(최대 SKILL_MAX_LEVEL).
+## 단계마다 쿨타임 -SKILL_CD_CUT_PER_LV 비율. SKILL_UPGRADES[id][lv]는 그 단계에서 바뀌는 점.
+const SKILL_MAX_LEVEL := 4
+const SKILL_CD_CUT_PER_LV := 0.1
+const SKILL_UPGRADES := {
+	"flash": {2: "검기가 두 갈래로", 3: "돌진한 길에 잔상 베기", 4: "월광: 큰 초승달 셋과 화면 섬광"},
+	"clones": {2: "분신 4마리", 3: "분신 8마리", 4: "분신 16마리, 사라질 때 일제히 검기"},
+	"log": {2: "통나무 2개", 3: "폭발이 커지고 불이 붙는다", 4: "하늘에서 거대 통나무가 떨어진다"},
+	"stealth": {2: "은신 시간 증가", 3: "은신 시간 증가", 4: "은신 시간 증가"},
+}
+
+## 검은토끼 분신술 수치. dmg_mult[lv]는 분신 하나의 피해 배율(분신이 배로 늘어도 총합이 너무 커지지 않게).
+const CLONES := {"life": 4.0, "interval": 0.8, "damage": 18.0, "range": 260.0,
+	"dmg_mult": [1.0, 1.0, 0.8, 0.65, 0.5]}
 
 ## 섬광 베기 수치
 const FLASH := {"dash_distance": 90.0, "dash_time": 0.14, "damage": 25.0, "boss_marks": 2,
@@ -153,6 +171,8 @@ const ITEMS := {
 	"charm": {"name": "이오나의 정화 부적", "desc": "화면 안 적을 쓸어버린다", "color": Color(0.7, 0.4, 1.0), "drop": 0.0005},
 	"sand": {"name": "달빛 모래", "desc": "5초 동안 적이 멈춘다", "color": Color(0.55, 0.75, 1.0), "drop": 0.0005},
 	"carrot": {"name": "당근", "desc": "체력 30 회복", "color": Color(1.0, 0.55, 0.15), "drop": 0.0015},
+	# 중간 보스 보상. 특수 스킬 한 단계 강화. 무작위로는 안 나온다
+	"scroll": {"name": "비전서", "desc": "특수 스킬 한 단계 강화", "color": Color(1.0, 0.85, 0.3), "drop": 0.0, "boss_only": true},
 }
 const SAND_TIME := 5.0
 const CARROT_HEAL := 30.0

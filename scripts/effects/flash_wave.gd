@@ -9,6 +9,8 @@ var size := 1.0
 var life := 0.45
 var _max_life := 0.45
 var _hit := {}
+var tint := Color(0.75, 0.9, 1.0) # Lv.4 월광은 금색
+var execute := true # 표식 있는 적 처형 (분신술 검기는 false)
 
 
 func _ready() -> void:
@@ -48,12 +50,12 @@ func _on_area_entered(area: Area2D) -> void:
 			enemy.add_mark()
 		return
 	var need := ceili(enemy.mark_limit / 2.0) if enemy.is_target else 1
-	if enemy.marks >= need:
+	if execute and enemy.marks >= need:
 		enemy.executed = true
 		enemy.take_damage(enemy.hp + 1.0, push)
 	else:
 		enemy.take_damage(damage, push)
-		if not enemy.dead:
+		if not enemy.dead and execute:
 			enemy.add_mark()
 
 
@@ -69,7 +71,7 @@ func _draw() -> void:
 	for i in n + 1:
 		var a := lerpf(1.0, -1.0, float(i) / n)
 		pts.append(Vector2(-r * 0.45, 0) + Vector2.from_angle(a) * r * 0.95)
-	draw_colored_polygon(pts, Color(0.75, 0.9, 1.0, 0.55 * k))
+	draw_colored_polygon(pts, Color(tint, 0.55 * k))
 	draw_polyline(pts.slice(0, n + 1), Color(1, 1, 1, k), 2.0)
 	# 잔상
-	draw_arc(Vector2(-10, 0), r * 0.9, -0.9, 0.9, 12, Color(0.6, 0.8, 1.0, 0.3 * k), 1.5)
+	draw_arc(Vector2(-10, 0), r * 0.9, -0.9, 0.9, 12, Color(tint.darkened(0.15), 0.3 * k), 1.5)
