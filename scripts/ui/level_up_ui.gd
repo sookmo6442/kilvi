@@ -12,7 +12,7 @@ signal chosen(option: Dictionary)
 
 const CARD_SIZE := Vector2(180, 248)
 const DESC_FONT_SIZE := 12
-const NAME_FONT_SIZE := 12 # 이름 줄 (갈래·콜론·이름 모두 같은 크기). 갈무리 폰트는 12의 배수가 또렷하다
+const NAME_FONT_SIZE := 16 # 이름 줄 (갈래·콜론·이름 모두 같은 크기)
 const DESC_WIDTH := 140.0 # 카드 폭 - 테두리·여백
 const ICON_SIZE := 72
 const BADGE_FONT_SIZE := 16
