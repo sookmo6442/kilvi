@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.8"
+const VERSION := "0.25.9"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -119,6 +119,9 @@ const PASSIVE_TAG := "패시브"
 const PASSIVE_COLOR := Color(0.72, 0.72, 0.72)
 ## 한 번의 레벨업 카드 3장 중 패시브는 최대 이만큼 (기술 칸이 다 차면 제한 없음)
 const PASSIVE_CARD_MAX := 1
+## 레벨업 카드 새로고침: 레벨업마다 per_level번. 룰렛은 spin_time초 돌다가 카드마다 stop_gap초씩 늦게 멈춘다.
+## 넘어가는 간격은 tick_fast초에서 멈출 때쯤 tick_slow초까지 느려진다. 멈출 때 stop_pop배로 튀었다 돌아온다.
+const REROLL := {"per_level": 1, "spin_time": 0.55, "stop_gap": 0.25, "tick_fast": 0.045, "tick_slow": 0.16, "stop_pop": 1.15}
 const PASSIVES := {
 	"charm": {"name": "주황 부적", "desc": "공격력 +10%  (기폭수리검 진화 재료)", "max_level": 5},
 	"legs": {"name": "단련된 다리", "desc": "이동 속도 +8%  (관통 쿠나이 진화 재료)", "max_level": 5},

@@ -639,8 +639,17 @@ func _on_leveled_up() -> void:
 func _open_next_level_up() -> void:
 	if player.pending_levelups <= 0 or player.is_dead:
 		return
-	level_up_ui.open(_roll_options())
+	level_up_ui.open(_roll_options(), "레벨 업!", 0, _reroll_options)
 	Sfx.play("levelup")
+
+
+## 새로고침으로 다시 뽑는 카드. 첫 레벨업(갈래 셋에서 하나씩)이면 그 방식 그대로 다시 뽑는다.
+func _reroll_options() -> Array:
+	if _levelups_rolled == 1:
+		var first := _first_pick_options()
+		if first.size() == 3:
+			return first
+	return _roll_options()
 
 
 var _levelups_rolled := 0
