@@ -74,6 +74,7 @@ func _ready() -> void:
 	hud = HudScript.new()
 	add_child(hud)
 	add_child(Sfx.new())
+	add_child(Music.new())
 	var juice := Juice.new()
 	juice.cam = _cam
 	juice.player = player
@@ -480,16 +481,47 @@ func _spawn_boss(d: Dictionary) -> void:
 	var b: Boss = BossScript.new()
 	b.setup_boss(d, player, 1.0 + time / 600.0)
 	var duel: bool = GameData.DUEL_BOSSES.has(d.id)
-	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * (160.0 if duel else 360.0)
+	# 화면 안, 킬비 옆쪽(위아래로 너무 멀지 않게)에 떨어진다
+	var a := randf() * TAU
+	b.position = player.global_position + Vector2(cos(a) * 170.0, sin(a) * 110.0)
+	b.start_drop(BOSS_DROP_TIME)
 	b.killed.connect(_on_enemy_killed)
 	b.staggered.connect(_on_boss_staggered)
+	b.landed.connect(_on_boss_landed)
 	world.add_child(b)
 	_boss = b
-	hud.flash_message("%s 출현!" % d.name)
+	hud.flash_message("위에서 무언가 떨어진다...!")
 	Sfx.play("boss")
-	post_fx.execution_flash(0.6)
+	Music.play_boss()
+	Juice.shake(0.15)
 	if duel:
 		_start_duel(b)
+
+
+const BOSS_DROP_TIME := 1.6
+const LandingDust := preload("res://scripts/effects/landing_dust.gd")
+
+
+## 보스 착지: 쿵! 흙먼지, 땅 흔들림, 근처 잡몹과 킬비를 밀쳐낸다
+func _on_boss_landed(b: Boss) -> void:
+	Sfx.play("land")
+	Juice.shake(0.9)
+	_hitstop(0.12)
+	post_fx.execution_flash(0.6)
+	hud.flash_screen(Color(1.0, 0.95, 0.85, 0.25))
+	hud.flash_message("%s 출현!" % b.boss_name)
+	var dust: Node2D = LandingDust.new()
+	dust.position = b.global_position + Vector2(0, b.radius * 0.9)
+	world.add_child(dust)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e == b or e.dead:
+			continue
+		var to: Vector2 = e.global_position - b.global_position
+		if to.length() < 110.0:
+			e.take_damage(0.0, to.normalized() * 320.0)
+	var to_p := player.global_position - b.global_position
+	if to_p.length() < 60.0:
+		player.position += to_p.normalized() * (60.0 - to_p.length())
 
 
 # --- 보스 1:1 결투 (시험) --------------------------------------------------
@@ -585,6 +617,7 @@ func _execute_boss(b: Boss) -> void:
 func _on_boss_killed(b: Boss) -> void:
 	_boss = null
 	hud.hide_boss()
+	Music.stop()
 	if _duel:
 		_end_duel()
 	post_fx.execution_flash(1.0)
@@ -886,6 +919,7 @@ func _finish(won: bool) -> void:
 		return
 	_finished = true
 	Juice.clear()
+	Music.stop()
 	level_up_ui.visible = false
 	var body := "생존 시간 %02d:%02d\n레벨 %d · 처치 %d" % [int(time) / 60, int(time) % 60, player.level, kills]
 	menu.open("살아남았다!" if won else "쓰러졌다...", body, [["restart", "다시 하기"], ["quit", "게임 종료"]])

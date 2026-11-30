@@ -60,12 +60,62 @@ func setup_boss(d: Dictionary, p: Player, hp_mult: float) -> void:
 	knock_resist = 0.95
 
 
+# --- 등장: 하늘에서 떨어진다 -------------------------------------------------
+# 처음 drop_left초 동안은 땅에 그림자(붉은 경고 고리)만 커지고, 몸은 위에서 점점 빨라지며 떨어진다.
+# 떨어지는 동안은 공격도 안 하고 맞지도 않는다. 땅에 닿으면 landed 신호.
+signal landed(boss: Boss)
+
+const DROP_HEIGHT := 420.0
+var drop_left := 0.0
+var _drop_total := 1.0
+
+
+func start_drop(seconds: float) -> void:
+	drop_left = seconds
+	_drop_total = seconds
+
+
+func _ready() -> void:
+	super()
+	if drop_left > 0.0:
+		remove_from_group("enemies") # 무기가 노리지 않게
+		collision_layer = 0
+
+
+func _drop_height() -> float:
+	var k := 1.0 - drop_left / _drop_total # 0 → 1
+	return DROP_HEIGHT * (1.0 - k) * (1.0 - k)
+
+
+func _update_drop(delta: float) -> void:
+	_t += delta
+	drop_left -= delta
+	queue_redraw()
+	if drop_left <= 0.0:
+		drop_left = 0.0
+		add_to_group("enemies")
+		collision_layer = 2
+		landed.emit(self)
+
+
+func _draw_drop_shadow() -> void:
+	var k := 1.0 - drop_left / _drop_total
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+	draw_circle(Vector2(0, radius * 2.0), radius * (0.5 + 1.2 * k), Color(0, 0, 0, 0.25 + 0.35 * k))
+	var pulse := 0.5 + 0.5 * absf(sin(_t * 10.0))
+	draw_arc(Vector2(0, radius * 2.0), radius * 2.2, 0.0, TAU, 32, Color(1.0, 0.2, 0.15, 0.4 + 0.4 * pulse), 2.0)
+	draw_set_transform(Vector2(0, -_drop_height()), 0.0, Vector2.ONE)
+
+
 func phase2() -> bool:
 	return hp < max_hp * 0.5
 
 
 func _physics_process(delta: float) -> void:
 	if dead or player == null:
+		return
+	if drop_left > 0.0:
+		_update_drop(delta)
 		return
 	if Enemy.frozen_left > 0.0:
 		modulate = Color(0.6, 0.8, 1.4)
@@ -428,6 +478,8 @@ func _summon(id: String, count: int) -> void:
 # --- 피해와 그로기 --------------------------------------------------------
 
 func take_damage(amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
+	if drop_left > 0.0:
+		return
 	super.take_damage(amount * (2.0 if stagger_left > 0.0 else 1.0), knockback)
 
 
@@ -452,6 +504,8 @@ func add_mark() -> void:
 
 func _draw() -> void:
 	var c := Color.WHITE if _flash > 0.0 else color
+	if drop_left > 0.0:
+		_draw_drop_shadow() # 그림자를 그리고, 몸은 하늘 높이만큼 위로 올려 그린다
 	# 돌진 예고선
 	if _dash_tele > 0.0:
 		var local_dir := Vector2(_dash_dir.x * scale.x, _dash_dir.y)

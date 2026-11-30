@@ -172,6 +172,60 @@ def kill2():
     return tick + pop * 0.9
 
 
+def land():
+    # 보스 착지: 아주 낮은 쿵 + 흙 부서지는 잡음
+    x = t(0.7)
+    f = np.linspace(110, 38, len(x))
+    body = tri(f, x) * np.exp(-x * 5.0)
+    n = noise(x)
+    n = np.convolve(n, np.ones(8) / 8, mode="same") * np.exp(-x * 9.0) * 0.8
+    return body + n
+
+
+def boss_bgm():
+    # 보스전 브금 (4마디 반복, 132bpm, D단조): 북 + 낮은 지속음 + 16분음표 반복 선율 + 방울
+    bpm = 132
+    beat = 60.0 / bpm
+    bars = 4
+    total = int(RATE * beat * 4 * bars)
+    out = np.zeros(total)
+
+    def put(sig, at):
+        i = int(at * RATE)
+        n = min(len(sig), total - i)
+        if n > 0:
+            out[i:i + n] += sig[:n]
+
+    # 북: 둥 . 둥둥 | 둥 . 둥 . (마지막 마디는 몰아치기)
+    drum_pat = [0, 1.5, 2, 3]
+    for bar in range(bars):
+        hits = drum_pat if bar < bars - 1 else [0, 1, 2, 2.5, 3, 3.25, 3.5, 3.75]
+        for b in hits:
+            x = t(0.3)
+            f = np.linspace(140, 55, len(x))
+            d = (tri(f, x) * 0.9 + noise(x) * 0.15 * np.exp(-x * 60)) * np.exp(-x * 9)
+            put(d * (1.0 if b % 1 == 0 else 0.7), (bar * 4 + b) * beat)
+    # 방울(하이햇 같은 잡음) 8분음표
+    for k in range(bars * 8):
+        x = t(0.04)
+        put(noise(x) * np.exp(-x * 120) * (0.25 if k % 2 else 0.12), k * beat / 2)
+    # 낮은 지속음: D와 반음 위 Eb가 살짝 섞여 불안한 소리
+    x = np.arange(total) / RATE
+    drone = (square(73.4, x, 0.5) * 0.10 + square(77.8, x, 0.5) * 0.035 + tri(36.7, x) * 0.25)
+    swell = 0.6 + 0.4 * np.sin(2 * np.pi * x / (beat * 8)) ** 2
+    out += drone * swell
+    # 반복 선율 (16분음표): D F E D | A G F E, 셋째 마디는 반음 올려 긴장
+    notes = [293.7, 349.2, 329.6, 293.7, 440.0, 392.0, 349.2, 329.6]
+    for bar in range(bars):
+        shift = 2 ** (1 / 12) if bar == 2 else 1.0
+        for k in range(16):
+            f0 = notes[k % 8] * shift
+            x = t(beat / 4)
+            v = (square(f0, x, 0.25) * 0.18 + tri(f0 * 2, x) * 0.1) * np.exp(-x * 14)
+            put(v * (1.0 if k % 4 == 0 else 0.7), bar * 4 * beat + k * beat / 4)
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     kill()  # 예전 처치음: 잡음 순서를 맞추려고 만들기만 한다
@@ -183,6 +237,16 @@ if __name__ == "__main__":
     save("hurt", hurt(), 0.45)
     save("parry", parry(), 0.55)
     save("tell", tell(), 0.35)
+    save("land", land(), 0.7)
+    bgm_dir = os.path.join(OUT, "..", "bgm")
+    os.makedirs(bgm_dir, exist_ok=True)
+    sig = boss_bgm()
+    sig = np.clip(sig / np.max(np.abs(sig)) * 0.55, -1, 1)
+    with wave.open(os.path.join(bgm_dir, "boss.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((sig * 32767).astype("<i2").tobytes())
     # 타격감 (0.25.10)
     save("kill", kill2(), 0.4)
     save("hit", hit(), 0.5)
