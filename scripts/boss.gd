@@ -268,6 +268,7 @@ var _late := [] # 막 닿은 할퀴기: [남은 유예, 각도]. 유예 안에 �
 var _claws := [] # 그리기: [남은 시간, 각도, 막힘?]
 var _tell := 0.0
 var _parry_posture := false
+var deathblows := 0 # 결투에서 낸 그로기 수. GameData.PARRY.executions가 되면 처형
 
 
 func _gumiho_duel(delta: float, to_player: Vector2) -> void:
@@ -490,6 +491,14 @@ func _draw() -> void:
 		draw_circle(Vector2(5, -4), 3.0 + 8.0 * _tell, Color(1.0, 0.3, 0.2, _tell * 2.0))
 	if duel:
 		_draw_duel()
+	# 처형까지 남은 그로기: 머리 위 붉은 점 (찬 점 = 이미 낸 그로기)
+	if duel:
+		var n: int = GameData.PARRY.executions
+		for i in n:
+			var p := Vector2((i - (n - 1) / 2.0) * 9.0 * scale.x, -radius - 18.0)
+			if i < deathblows:
+				draw_circle(p, 3.5, Color(0.95, 0.1, 0.1))
+			draw_arc(p, 3.5, 0.0, TAU, 12, Color(1.0, 0.3, 0.25), 1.0)
 	# 그로기 표시
 	if stagger_left > 0.0:
 		for i in 3:

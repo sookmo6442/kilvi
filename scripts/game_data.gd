@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.26"
+const VERSION := "0.26.1"
 const MAX_ENEMIES := 500
 
 ## 타격감 (scripts/juice.gd). 흔들림 세기는 0~1.
@@ -334,6 +334,7 @@ const DUEL_BOSSES := ["gumiho"]
 const PARRY := {
 	"window": 0.25, "late": 0.08, "lockout": 0.35,
 	"posture": 3, "deathblow": 0.06,
+	"executions": 2,      # 그로기를 이만큼 내면 처형(즉시 처치). 보스 머리 위 붉은 점으로 보인다
 	"reach": 70.0,        # 할퀴기가 닿는 거리
 	"stand": 40.0,        # 연격 중 보스가 킬비와 떨어져 서는 거리
 	"follow": 260.0,      # 연격 중 보스가 킬비를 따라붙는 속도

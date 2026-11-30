@@ -546,16 +546,40 @@ func on_parry(pos: Vector2, last: bool = false) -> void:
 
 func _on_boss_staggered(b: Boss) -> void:
 	if b.duel:
-		# 체간이 무너지면 인살: 큰 한 방 (그로기 중이라 2배)
+		b.deathblows += 1
+		if b.deathblows >= GameData.PARRY.executions:
+			_execute_boss(b)
+			return
+		# 체간이 무너지면 인살: 큰 한 방 (그로기 중이라 2배). 보스 머리 위 붉은 점이 하나 찬다
 		b.take_damage(b.max_hp * GameData.PARRY.deathblow)
 		hud.flash_screen(Color(1.0, 0.2, 0.15, 0.3))
-	hud.flash_message("그로기!")
+		var left: int = GameData.PARRY.executions - b.deathblows
+		hud.flash_message("그로기!\n%d번 더 무너뜨리면 처형" % left)
+	else:
+		hud.flash_message("그로기!")
 	var slash: Node2D = SlashScript.new()
 	slash.position = b.global_position
 	slash.length = 70.0
 	world.add_child(slash)
 	post_fx.execution_flash(0.8)
 	_hitstop(0.1)
+
+
+## 결투에서 그로기를 정해진 횟수만큼 내면 처형: 남은 체력과 상관없이 바로 쓰러뜨린다
+func _execute_boss(b: Boss) -> void:
+	hud.flash_message("처형!")
+	hud.flash_screen(Color(1.0, 0.1, 0.1, 0.55))
+	Juice.shake(0.7)
+	for k in 2:
+		var slash: Node2D = SlashScript.new()
+		slash.position = b.global_position
+		slash.length = 120.0
+		world.add_child(slash)
+		slash.rotation = -0.7 + PI / 2.0 * k # 십자로 두 번 벤다
+	b.executed = true
+	b.take_damage(b.hp + 999999.0)
+	_hitstop(0.25)
+	_slowmo(0.2, 1.0)
 
 
 func _on_boss_killed(b: Boss) -> void:
