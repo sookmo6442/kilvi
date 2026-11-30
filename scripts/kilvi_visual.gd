@@ -1,17 +1,11 @@
 extends Node2D
-## 킬비 도트 그림. art/kilvi_sheet.png (tools/kilvi_sprites.py로 만든다)에서 한 칸씩 잘라 그린다.
+## 킬비 도트 그림 한 장. art/kilvi.png (tools/kilvi_sprite.py로 만든다)을 그린다.
 ## 오른쪽을 보는 모습이고, 왼쪽은 player.gd에서 scale.x = -1 로 뒤집는다.
 
-const SHEET := preload("res://art/kilvi_sheet.png")
-const FRAME := Vector2(48, 72)
-const FOOT := Vector2(24, 68) # 칸 안에서 발바닥 위치
-## 플레이어는 scale 1.4로 붙는다. 그때 도트 한 칸이 화면 1픽셀이 되도록 1/1.4로 줄여 그린다.
-const PIXEL := 1.0 / 1.4
-## 줄 번호, 장 수, 초당 장 수
-const ANIM_IDLE := [0, 4, 5.0]
-const ANIM_RUN := [1, 6, 12.0]
-const ANIM_DASH := [2, 2, 16.0]
-const RED_ROW_OFFSET := 3 # 기습 준비(붉은 눈) 그림은 아래 세 줄
+const TEX := preload("res://art/kilvi.png")
+const SIZE := Vector2(32, 35) # 한 장 크기. 오른쪽 절반은 붉은 눈 버전
+## 플레이어는 scale 1.4로 붙는다. 그때 도트 한 칸이 화면 2픽셀이 되도록 2/1.4로 그린다.
+const PIXEL := 2.0 / 1.4
 
 var moving := false
 var dashing := false
@@ -47,16 +41,12 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 14), 0.0, Vector2(1.0, 0.35))
 	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
 
-	var anim: Array = ANIM_IDLE
-	if dashing:
-		anim = ANIM_DASH
-	elif moving:
-		anim = ANIM_RUN
-	var frame := int(_t * float(anim[2])) % int(anim[1])
-	var row := int(anim[0]) + (RED_ROW_OFFSET if ambush else 0)
-	var src := Rect2(Vector2(frame, row) * FRAME, FRAME)
-	draw_set_transform(Vector2(0, 13), 0.0, Vector2.ONE * PIXEL)
-	draw_texture_rect_region(SHEET, Rect2(-FOOT, FRAME), src)
+	# 걸을 때는 통통 튀고, 대시 중엔 앞으로 기운다
+	var hop := -absf(sin(_t * 12.0)) * 1.5 if moving and not dashing else 0.0
+	var tilt := 0.25 if dashing else 0.0
+	var src := Rect2(Vector2(SIZE.x if ambush else 0.0, 0.0), SIZE)
+	draw_set_transform(Vector2(0, 13 + hop), tilt, Vector2.ONE * PIXEL)
+	draw_texture_rect_region(TEX, Rect2(Vector2(-SIZE.x / 2.0, -SIZE.y), SIZE), src)
 	if ambush and not stealthed:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		draw_circle(Vector2(1, -17), 6.0 + sin(_t * 12.0), Color(1.0, 0.2, 0.15, 0.18))
+		draw_circle(Vector2(1, -14), 7.0 + sin(_t * 12.0), Color(1.0, 0.2, 0.15, 0.18))

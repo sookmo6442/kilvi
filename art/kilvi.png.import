@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ourlpqhrytpv"
-path="res://.godot/imported/kilvi_sheet.png-56cbc660a154ff64a56066ec64a3cd48.ctex"
+uid="uid://b8waykhmogjlk"
+path="res://.godot/imported/kilvi.png-1d55f576a18c4df4f911fb9e2b93cf24.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/kilvi_sheet.png"
-dest_files=["res://.godot/imported/kilvi_sheet.png-56cbc660a154ff64a56066ec64a3cd48.ctex"]
+source_file="res://art/kilvi.png"
+dest_files=["res://.godot/imported/kilvi.png-1d55f576a18c4df4f911fb9e2b93cf24.ctex"]
 
 [params]
 
