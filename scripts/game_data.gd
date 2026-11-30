@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.7"
+const VERSION := "0.25.8"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -89,14 +89,14 @@ const FIRST_PICK_SCHOOLS := ["체술", "비술", "인술"]
 ## 체술 숙련: 체술 기술을 하나라도 들고 있으면, 킬비 BODY_NEAR_KILL 거리 안에서 적이 죽을 때마다
 ## 대시 쿨타임이 BODY_KILL_DASH_REFUND초 바로 찬다 (파고들수록 대시를 자주 쓴다)
 const BODY_NEAR_KILL := 70.0
-const BODY_KILL_DASH_REFUND := 0.1
+const BODY_KILL_DASH_REFUND := 0.15
 const BODY_REFUND_MAX := 0.5 # 한 번 충전되는 동안 숙련으로 줄일 수 있는 최대 비율 (무한 대시 방지)
 const BODY_TECHS := ["gale", "burst", "clone", "counter", "flurry"]
 
 ## 기세: 체술로 적을 맞힐 때마다 1 쌓인다(최대 MOMENTUM_MAX). 한 단계마다 체술 피해 +MOMENTUM_DMG.
 ## MOMENTUM_TIME초 동안 못 맞히면 사라진다. 머리 위 대시 바 아래 불꽃 점으로 보인다.
 const MOMENTUM_MAX := 5
-const MOMENTUM_DMG := 0.06
+const MOMENTUM_DMG := 0.1
 const MOMENTUM_TIME := 2.0
 
 ## 비술 숙련: 비술 기술 레벨 합 PIERCE_PER_SECRET_LV마다 비술 투사체(쿠나이·기폭수리검) 관통 +1 (최대 +PIERCE_MAX_BONUS)
@@ -120,8 +120,8 @@ const PASSIVE_COLOR := Color(0.72, 0.72, 0.72)
 ## 한 번의 레벨업 카드 3장 중 패시브는 최대 이만큼 (기술 칸이 다 차면 제한 없음)
 const PASSIVE_CARD_MAX := 1
 const PASSIVES := {
-	"charm": {"name": "주황 부적", "desc": "공격력 +10%  (기폭수리검 진화 재료 예정)", "max_level": 5},
-	"legs": {"name": "단련된 다리", "desc": "이동 속도 +8%", "max_level": 5},
+	"charm": {"name": "주황 부적", "desc": "공격력 +10%  (기폭수리검 진화 재료)", "max_level": 5},
+	"legs": {"name": "단련된 다리", "desc": "이동 속도 +8%  (관통 쿠나이 진화 재료)", "max_level": 5},
 	"fur": {"name": "검은 털", "desc": "공격 범위 +10%. 쿠나이·표창·베기가 커진다.  (표창 진화 재료)", "max_level": 5},
 	"collar": {"name": "스파이크 목걸이", "desc": "지속시간 +15%. 불탐·젖음·덩굴과 연기가 오래 남는다.  (연기탄 진화 재료)", "max_level": 5},
 	"wraps": {"name": "손목 붕대", "desc": "투사체 +1  (쿠나이 진화 재료)", "max_level": 3},
@@ -144,18 +144,18 @@ const SIZE_PER_LEVEL := 0.1
 
 ## 체술·인술 수치. 레벨 l에서 값 = base + per_level * (l - 1)
 const TECH := {
-	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0},
-	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0},
+	"gale": {"damage": 28.0, "damage_lv": 10.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0},
+	"burst": {"damage": 40.0, "damage_lv": 15.0, "radius": 46.0},
 	# 분신 돌격: 대시할 때 분신이 side만큼 옆에서 같이 돌진하고, 도착점에서 radius 범위를 벤다
-	"clone": {"damage": 30.0, "damage_lv": 9.0, "radius": 34.0, "side": 22.0},
+	"clone": {"damage": 34.0, "damage_lv": 12.0, "radius": 34.0, "side": 22.0},
 	# 난무: range 안에 적이 있으면 hits번 연속 베기(interval초 간격). 마지막 타는 finisher 반경으로 한 바퀴
-	"flurry": {"damage": 10.0, "damage_lv": 3.5, "cooldown": 1.1, "cooldown_lv": -0.05, "range": 50.0, "radius": 30.0, "finisher": 44.0, "interval": 0.11},
+	"flurry": {"damage": 13.0, "damage_lv": 4.5, "cooldown": 1.0, "cooldown_lv": -0.05, "range": 58.0, "radius": 32.0, "finisher": 50.0, "interval": 0.11},
 	# 귀환 표창: reach까지 날아갔다가 돌아온다(한 바퀴에 time초)
-	"shuriken": {"damage": 9.0, "damage_lv": 3.0, "cooldown": 1.7, "cooldown_lv": -0.06, "reach": 150.0, "time": 1.0},
+	"shuriken": {"damage": 9.0, "damage_lv": 3.5, "cooldown": 1.7, "cooldown_lv": -0.06, "reach": 150.0, "time": 1.0},
 	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
-	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
+	"counter": {"damage": 36.0, "damage_lv": 12.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
 	# 관통 쿠나이: 바라보는 방향, 무한 관통. spread는 여러 자루일 때 사이 각도
-	"pierce": {"damage": 12.0, "damage_lv": 4.0, "cooldown": 1.5, "cooldown_lv": -0.06, "speed": 420.0, "life": 1.1, "size": 1.6, "spread": 0.12},
+	"pierce": {"damage": 12.0, "damage_lv": 5.0, "cooldown": 1.5, "cooldown_lv": -0.06, "speed": 420.0, "life": 1.1, "size": 1.6, "spread": 0.12},
 	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
 	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
@@ -170,6 +170,8 @@ const EVOLUTIONS := {
 	"kunai": {"passive": "wraps", "name": "쿠나이 폭풍", "desc": "조준 사격과 함께 사방으로 쿠나이를 퍼붓는다."},
 	"shuriken": {"passive": "fur", "name": "만월 표창", "desc": "표창이 크게 자라고, 되돌아서는 자리에서 작은 표창 여섯 장을 사방에 뿌린다."},
 	"smoke": {"passive": "collar", "name": "그림자 안개", "desc": "킬비를 따라다니는 안개가 적에게 표식을 새긴다."},
+	"pierce": {"passive": "legs", "name": "유성 쿠나이", "desc": "적을 꿰뚫을 때마다 피해가 10%씩 커지고, 날아간 끝에서 한 번 되돌아온다."},
+	"bomb": {"passive": "charm", "name": "연쇄 폭뢰", "desc": "폭발이 둘레에 작은 폭발 셋을 잇따라 일으킨다."},
 }
 
 ## 특수 스킬: 판 시작 전에 1개만 골라 들고 간다.

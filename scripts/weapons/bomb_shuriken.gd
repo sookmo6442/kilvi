@@ -38,4 +38,5 @@ func fire() -> void:
 		p.blast_radius = explosion_radius()
 		p.size = lv_size() * player.area_visual()
 		p.pass_through = 1 + player.secret_pierce()
+		p.chain = evolved # 연쇄 폭뢰
 		player.world.add_child(p)

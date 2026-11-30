@@ -12,6 +12,8 @@ var blast_radius := 30.0
 var size := 1.0
 var pass_through := 1 # 박히기 전에 꿰뚫고 지나가는 적 수. 지나갈 때 폭발 피해의 PASS_DAMAGE배
 const PASS_DAMAGE := 0.3
+const BurstChain := preload("res://scripts/effects/burst_chain.gd")
+var chain := false # 연쇄 폭뢰(진화): 폭발 둘레에 작은 폭발 셋이 잇따라
 var _passed := {}
 var _pass_used := 0
 
@@ -105,6 +107,15 @@ func _explode() -> void:
 	fx.position = center
 	fx.radius = blast_radius
 	get_parent().add_child(fx)
+	if chain:
+		var c: Node2D = BurstChain.new()
+		c.damage = damage * 0.5
+		var base := randf() * TAU
+		for i in 3:
+			c.points.append(center + Vector2.from_angle(base + TAU * i / 3.0) * blast_radius * 1.1)
+			c.delays.append(0.12 + 0.1 * i)
+			c.radii.append(blast_radius * 0.6)
+		get_parent().add_child.call_deferred(c)
 	queue_free()
 
 
