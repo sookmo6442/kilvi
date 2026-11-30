@@ -13,6 +13,7 @@ var size := 1.0
 var pass_through := 1 # 박히기 전에 꿰뚫고 지나가는 적 수. 지나갈 때 폭발 피해의 PASS_DAMAGE배
 const PASS_DAMAGE := 0.3
 var _passed := {}
+var _pass_used := 0
 
 var _stuck_to: Enemy = null
 var _stuck := false
@@ -62,8 +63,11 @@ func _on_area_entered(area: Area2D) -> void:
 	var enemy := area as Enemy
 	if enemy == null or enemy.dead or _passed.has(enemy.get_instance_id()):
 		return
-	if _passed.size() < pass_through:
+	# 연막 저격장: 연기 속 적은 꿰뚫어도 횟수를 쓰지 않는다
+	if _pass_used < pass_through or enemy.smoked_left > 0.0:
 		_passed[enemy.get_instance_id()] = true
+		if enemy.smoked_left <= 0.0:
+			_pass_used += 1
 		enemy.take_damage(damage * PASS_DAMAGE, velocity.normalized() * 40.0)
 		return
 	_stuck = true

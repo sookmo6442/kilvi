@@ -597,6 +597,7 @@ func _hitstop(duration: float) -> void:
 
 func _on_enemy_killed(e: Enemy) -> void:
 	Sfx.play("kill")
+	player.on_enemy_killed_at(e.global_position) # 체술 숙련
 	if e.is_boss:
 		_on_boss_killed(e as Boss)
 	if e.is_target:

@@ -57,7 +57,9 @@ func _on_area_entered(area: Area2D) -> void:
 		enemy.add_mark()
 		if mark_hunt and had_mark and not enemy.dead:
 			enemy.add_mark()
-	pierce -= 1
+	# 연막 저격장: 연기 속 적을 꿰뚫을 때는 관통 횟수가 줄지 않는다
+	if enemy.smoked_left <= 0.0:
+		pierce -= 1
 	if pierce <= 0:
 		_spent = true
 		queue_free()

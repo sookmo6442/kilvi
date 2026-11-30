@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.5"
+const VERSION := "0.25.6"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -19,13 +19,14 @@ const SCHOOLS := {
 const WEAPONS := {
 	"kunai": {"name": "쿠나이", "school": "비술", "desc": "기본 공격 강화. 가장 가까운 적에게 던지는 쿠나이의 피해가 오르고, 레벨마다 한 자루씩 늘어난다. 적을 꿰뚫는다.", "max_level": 8},
 	"pierce": {"name": "관통 쿠나이", "school": "비술", "desc": "바라보는 방향으로 큰 쿠나이를 던진다. 모든 적을 꿰뚫고 멀리 날아간다.", "max_level": 8},
-	"shuriken": {"name": "표창", "school": "비술", "desc": "킬비 주위를 도는 표창.", "max_level": 8},
-	"smoke": {"name": "연기탄", "school": "비술", "desc": "발밑에 적을 느리게 하는 연기를 남긴다.", "max_level": 8},
+	"shuriken": {"name": "귀환 표창", "school": "비술", "desc": "가까운 적 쪽으로 큰 표창을 던진다. 모든 적을 꿰뚫으며 날아갔다가 킬비에게 되돌아와서, 갈 때와 올 때 두 번 맞힌다. 레벨마다 한 장씩 늘어 사방으로 퍼진다.", "max_level": 8},
+	"smoke": {"name": "연막 저격장", "school": "비술", "desc": "발밑에 연기를 남긴다. 연기 속 적은 느려지고, 비술 투사체가 연기 속 적을 꿰뚫을 때는 관통 횟수가 줄지 않는다.", "max_level": 8},
 	"bomb": {"name": "기폭수리검", "school": "비술", "desc": "아무 방향으로 날아가며 적을 꿰뚫고 지나가다, 마지막 적에게 박혀 2초 뒤 폭발한다. 레벨이 오를수록 폭발이 세지고 커진다.", "max_level": 8},
 	"gale": {"name": "질풍", "school": "체술", "desc": "[대시 강화] 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다. 레벨마다 대시가 길어지고 검기가 하나씩 늘어나며, 3·6레벨에 대시를 한 번 더 연달아 쓸 수 있다.", "max_level": 8},
 	"burst": {"name": "잔영 폭발", "school": "체술", "desc": "[대시 강화] 대시가 끝나면 도착한 자리가 터진다. 맞고 살아남은 적에게 표식. 2레벨부터 레벨마다 지나온 잔영이 하나씩 더 터진다.", "max_level": 8},
-	"clone": {"name": "그림자 분신", "school": "체술", "desc": "[대시 강화] 대시 중에 스페이스를 한 번 더 누르면 출발한 자리에 분신이 남아 적을 끌어모으고, 잠시 뒤 터진다.", "max_level": 8},
-	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
+	"clone": {"name": "분신 돌격", "school": "체술", "desc": "[대시 강화] 대시할 때 그림자 분신이 양옆에서 같이 돌진해, 도착한 자리에서 함께 벤다. 4·7레벨에 분신 +1.", "max_level": 8},
+	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식, 대시가 바로 찬다. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
+	"flurry": {"name": "난무", "school": "체술", "desc": "[근접] 가까이 붙은 적을 자동으로 3연속 벤다. 마지막 타는 크게 한 바퀴. 멀면 나가지 않는다. 4레벨부터 5연속, 8레벨은 마지막 타에 충격파.", "max_level": 8},
 	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
 	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다.", "max_level": 8},
 	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다.", "max_level": 8},
@@ -39,16 +40,18 @@ const WEAPONS := {
 const COMBOS := {
 	"kunai": ["pierce", "smoke"],
 	"pierce": ["kunai", "bomb"],
-	"bomb": ["pierce"],
+	"bomb": ["pierce", "shuriken"],
+	"shuriken": ["bomb"],
 	"smoke": ["kunai"],
 	"water": ["thunder", "wood"],
 	"thunder": ["water"],
 	"wood": ["water", "fire"],
 	"fire": ["wood"],
-	"gale": ["burst", "clone", "counter"],
+	"gale": ["burst", "clone", "flurry"],
 	"burst": ["gale", "clone", "counter"],
-	"clone": ["gale", "burst", "counter"],
-	"counter": ["gale", "burst", "clone"],
+	"clone": ["gale", "burst"],
+	"counter": ["burst", "flurry"],
+	"flurry": ["gale", "counter"],
 }
 
 ## ESC 화면의 조합 칸에 보이는 이름과 효과. 두 기술을 모두 들면 켜진다.
@@ -57,14 +60,15 @@ const COMBO_LIST := [
 	{"name": "성장", "parts": "수둔+목둔", "pair": ["water", "wood"], "desc": "젖은 적 밑 덩굴이 크게"},
 	{"name": "들불", "parts": "화둔+목둔", "pair": ["fire", "wood"], "desc": "덩굴을 타고 불이 번짐"},
 	{"name": "베고 터뜨리기", "parts": "질풍+잔영", "pair": ["gale", "burst"], "desc": "벤 길 끝이 터짐"},
-	{"name": "끌어 베기", "parts": "질풍+분신", "pair": ["gale", "clone"], "desc": "분신이 모은 적을 벰"},
-	{"name": "이중 폭발", "parts": "잔영+분신", "pair": ["burst", "clone"], "desc": "출발점·도착점이 터짐"},
-	{"name": "반격 질주", "parts": "받아치기+질풍", "pair": ["counter", "gale"], "desc": "받아치면 대시가 바로 참"},
+	{"name": "함께 베기", "parts": "질풍+분신 돌격", "pair": ["gale", "clone"], "desc": "분신도 지나간 길을 벰"},
+	{"name": "세 곳 폭발", "parts": "잔영+분신 돌격", "pair": ["burst", "clone"], "desc": "분신 도착점도 터짐"},
+	{"name": "난무 돌입", "parts": "질풍+난무", "pair": ["gale", "flurry"], "desc": "대시가 끝나면 난무가 바로"},
 	{"name": "반격 폭발", "parts": "받아치기+잔영", "pair": ["counter", "burst"], "desc": "받아친 자리가 터짐"},
-	{"name": "반격 분신", "parts": "받아치기+분신", "pair": ["counter", "clone"], "desc": "받아친 자리에 분신"},
+	{"name": "반격 난무", "parts": "받아치기+난무", "pair": ["counter", "flurry"], "desc": "받아친 뒤 난무가 한 번에"},
 	{"name": "도화선", "parts": "관통 쿠나이+기폭", "pair": ["pierce", "bomb"], "desc": "꿰뚫린 기폭수리검이 바로 터짐"},
 	{"name": "표식 사냥", "parts": "쿠나이+관통 쿠나이", "pair": ["kunai", "pierce"], "desc": "표식 있는 적에 표식 +1"},
-	{"name": "연막 저격", "parts": "연기탄+쿠나이", "pair": ["smoke", "kunai"], "desc": "연기 속 적에게 쿠나이 2배"},
+	{"name": "연막 저격", "parts": "연막 저격장+쿠나이", "pair": ["smoke", "kunai"], "desc": "연기 속 적에게 쿠나이 2배"},
+	{"name": "귀환 연쇄", "parts": "귀환 표창+기폭", "pair": ["shuriken", "bomb"], "desc": "표창이 박힌 기폭수리검을 바로 터뜨림"},
 ]
 
 ## 레벨업 카드 가중치. 기본 1에서 아래 배율을 곱한다.
@@ -78,10 +82,18 @@ const CARD_WEIGHT := {
 ## 첫 레벨업: 갈래마다 새 기술 하나씩(무작위) 3장을 보여 주고 하나를 고른다. 시작 무기는 쿠나이.
 const FIRST_PICK_SCHOOLS := ["체술", "비술", "인술"]
 
-## 체술 숙련: 체술 기술 레벨 합 1마다 대시 쿨타임 -DASH_CD_PER_BODY_LV초 (최대 -DASH_CD_MAX_CUT초)
-const DASH_CD_PER_BODY_LV := 0.05
-const DASH_CD_MAX_CUT := 1.0
-const BODY_TECHS := ["gale", "burst", "clone", "counter"]
+## 체술 숙련: 체술 기술을 하나라도 들고 있으면, 킬비 BODY_NEAR_KILL 거리 안에서 적이 죽을 때마다
+## 대시 쿨타임이 BODY_KILL_DASH_REFUND초 바로 찬다 (파고들수록 대시를 자주 쓴다)
+const BODY_NEAR_KILL := 70.0
+const BODY_KILL_DASH_REFUND := 0.1
+const BODY_REFUND_MAX := 0.5 # 한 번 충전되는 동안 숙련으로 줄일 수 있는 최대 비율 (무한 대시 방지)
+const BODY_TECHS := ["gale", "burst", "clone", "counter", "flurry"]
+
+## 기세: 체술로 적을 맞힐 때마다 1 쌓인다(최대 MOMENTUM_MAX). 한 단계마다 체술 피해 +MOMENTUM_DMG.
+## MOMENTUM_TIME초 동안 못 맞히면 사라진다. 머리 위 대시 바 아래 불꽃 점으로 보인다.
+const MOMENTUM_MAX := 5
+const MOMENTUM_DMG := 0.06
+const MOMENTUM_TIME := 2.0
 
 ## 비술 숙련: 비술 기술 레벨 합 PIERCE_PER_SECRET_LV마다 비술 투사체(쿠나이·기폭수리검) 관통 +1 (최대 +PIERCE_MAX_BONUS)
 const PIERCE_PER_SECRET_LV := 3
@@ -121,7 +133,12 @@ const SIZE_PER_LEVEL := 0.1
 const TECH := {
 	"gale": {"damage": 24.0, "damage_lv": 8.0, "dash_mult": 1.15, "dash_mult_lv": 0.1, "crescent": 32.0},
 	"burst": {"damage": 36.0, "damage_lv": 12.0, "radius": 40.0},
-	"clone": {"damage": 45.0, "damage_lv": 14.0, "radius": 50.0, "life": 1.0, "life_lv": 0.1},
+	# 분신 돌격: 대시할 때 분신이 side만큼 옆에서 같이 돌진하고, 도착점에서 radius 범위를 벤다
+	"clone": {"damage": 30.0, "damage_lv": 9.0, "radius": 34.0, "side": 22.0},
+	# 난무: range 안에 적이 있으면 hits번 연속 베기(interval초 간격). 마지막 타는 finisher 반경으로 한 바퀴
+	"flurry": {"damage": 10.0, "damage_lv": 3.5, "cooldown": 1.1, "cooldown_lv": -0.05, "range": 50.0, "radius": 30.0, "finisher": 44.0, "interval": 0.11},
+	# 귀환 표창: reach까지 날아갔다가 돌아온다(한 바퀴에 time초)
+	"shuriken": {"damage": 9.0, "damage_lv": 3.0, "cooldown": 1.7, "cooldown_lv": -0.06, "reach": 150.0, "time": 1.0},
 	# 받아치기: 맞는 순간 피해를 막고 주위를 벤다. cooldown초마다 한 번
 	"counter": {"damage": 30.0, "damage_lv": 10.0, "radius": 44.0, "cooldown": 7.0, "cooldown_lv": -0.4},
 	# 관통 쿠나이: 바라보는 방향, 무한 관통. spread는 여러 자루일 때 사이 각도
@@ -136,7 +153,7 @@ const TECH := {
 ## 다음 보물 상자에서 진화한다.
 const EVOLUTIONS := {
 	"kunai": {"passive": "wraps", "name": "쿠나이 폭풍", "desc": "조준 사격과 함께 사방으로 쿠나이를 퍼붓는다."},
-	"shuriken": {"passive": "fur", "name": "혼돈의 고리", "desc": "안팎 두 겹의 고리가 서로 반대로 돈다."},
+	"shuriken": {"passive": "fur", "name": "만월 표창", "desc": "표창이 크게 자라고, 되돌아서는 자리에서 작은 표창 여섯 장을 사방에 뿌린다."},
 	"smoke": {"passive": "collar", "name": "그림자 안개", "desc": "킬비를 따라다니는 안개가 적에게 표식을 새긴다."},
 }
 
