@@ -378,7 +378,26 @@ func _draw_marks() -> void:
 			var c := Color(1.0, 0.25, 0.2) if i < marks else Color(0, 0, 0, 0.35)
 			draw_rect(Rect2(-w / 2.0 + i * 4.0, 0, 3, 3), c)
 	_draw_status(inv)
+	if is_target:
+		_draw_target_arrow()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 표적 임무: 화면 밖이면 가장자리에 깜빡이는 주황 화살표와 조준 표시 (보스의 빨간 화살표와 구분)
+func _draw_target_arrow() -> void:
+	# 좌우 뒤집힘·크기·흔들림을 되돌려 월드 방향 그대로 그린다
+	draw_set_transform_matrix(get_global_transform().affine_inverse() * Transform2D(0.0, global_position))
+	var at := SpecialItem.offscreen_point(self, player)
+	if at == Vector2.INF:
+		return
+	var col := Color(1.0, 0.55, 0.1, 0.6 + 0.4 * absf(sin(_t * 6.0)))
+	SpecialItem.draw_offscreen_arrow(self, player, col, 1.8)
+	# 화살표 안쪽(화면 가운데 쪽)에 작은 조준 표시
+	var c := at - (global_position - player.global_position).normalized() * 16.0
+	draw_circle(c, 7.0, Color(0, 0, 0, 0.55))
+	draw_arc(c, 5.0, 0, TAU, 16, col, 1.5)
+	draw_line(c + Vector2(-7, 0), c + Vector2(7, 0), col, 1.0)
+	draw_line(c + Vector2(0, -7), c + Vector2(0, 7), col, 1.0)
 
 
 func _draw_status(inv: Vector2) -> void:
