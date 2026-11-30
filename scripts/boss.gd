@@ -82,9 +82,15 @@ func _ready() -> void:
 		collision_layer = 0
 
 
+## 마지막 DROP_FALL초에만 순식간에 내리꽂힌다. 그 전에는 화면 위 멀리(안 보임) 있고 그림자만 커진다.
+const DROP_FALL := 0.1
+
+
 func _drop_height() -> float:
-	var k := 1.0 - drop_left / _drop_total # 0 → 1
-	return DROP_HEIGHT * (1.0 - k) * (1.0 - k)
+	if drop_left > DROP_FALL:
+		return 3000.0
+	var k := drop_left / DROP_FALL # 1 → 0
+	return DROP_HEIGHT * k
 
 
 func _update_drop(delta: float) -> void:
@@ -104,7 +110,13 @@ func _draw_drop_shadow() -> void:
 	draw_circle(Vector2(0, radius * 2.0), radius * (0.5 + 1.2 * k), Color(0, 0, 0, 0.25 + 0.35 * k))
 	var pulse := 0.5 + 0.5 * absf(sin(_t * 10.0))
 	draw_arc(Vector2(0, radius * 2.0), radius * 2.2, 0.0, TAU, 32, Color(1.0, 0.2, 0.15, 0.4 + 0.4 * pulse), 2.0)
-	draw_set_transform(Vector2(0, -_drop_height()), 0.0, Vector2.ONE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var h := _drop_height()
+	if drop_left <= DROP_FALL:
+		# 내리꽂히는 빛줄기: 몸 위로 길게 남는 잔상
+		for w in [radius * 1.6, radius * 0.7]:
+			draw_line(Vector2(0, -h), Vector2(0, -h - 260.0), Color(1.0, 0.95, 0.85, 0.35 if w > radius else 0.8), w)
+	draw_set_transform(Vector2(0, -h), 0.0, Vector2.ONE)
 
 
 func phase2() -> bool:
