@@ -1,11 +1,11 @@
 extends Node2D
-## 킬비 임시 그림. 스프라이트가 완성되면 이 노드를 AnimatedSprite2D로 바꾸면 된다.
-## 오른쪽을 보는 모습으로 그리고, 왼쪽은 player.gd에서 scale.x = -1 로 뒤집는다.
+## 킬비 도트 그림 한 장. art/kilvi.png (tools/kilvi_sprite.py로 만든다)을 그린다.
+## 오른쪽을 보는 모습이고, 왼쪽은 player.gd에서 scale.x = -1 로 뒤집는다.
 
-const BLACK := Color(0.06, 0.06, 0.07)
-const HOOD := Color(0.86, 0.83, 0.76)
-const LEG := Color(0.80, 0.78, 0.72)
-const EYE := Color(1.0, 0.62, 0.1)
+const TEX := preload("res://art/kilvi.png")
+const SIZE := Vector2(32, 35) # 한 장 크기. 오른쪽 절반은 붉은 눈 버전
+## 플레이어는 scale 1.4로 붙는다. 그때 도트 한 칸이 화면 2픽셀이 되도록 2/1.4로 그린다.
+const PIXEL := 2.0 / 1.4
 
 var moving := false
 var dashing := false
@@ -37,38 +37,16 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if dead:
 		rotation = PI / 2.0
-	var bob := sin(_t * 14.0) * 1.5 if moving else sin(_t * 3.0) * 0.5
-	var step := sin(_t * 14.0) * 2.0 if moving else 0.0
-
 	# 그림자
 	draw_set_transform(Vector2(0, 14), 0.0, Vector2(1.0, 0.35))
 	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.35))
-	draw_set_transform(Vector2(0, bob), 0.0, Vector2.ONE)
 
-	# 다리(허벅지 스타킹)
-	draw_rect(Rect2(-5 + step, 4, 4, 9), LEG)
-	draw_rect(Rect2(1 - step, 4, 4, 9), LEG)
-	# 몸통
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-6, -6), Vector2(6, -6), Vector2(7, 2), Vector2(5, 6), Vector2(-5, 6), Vector2(-7, 2)]), BLACK)
-	# 크롭 재킷
-	draw_rect(Rect2(-7, -8, 14, 5), HOOD)
-	# 쿠나이(허벅지)
-	draw_line(Vector2(5, 5), Vector2(6, 11), Color(0.75, 0.75, 0.8), 1.0)
-	# 긴 귀
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-4, -17), Vector2(-1, -17), Vector2(-9, -32), Vector2(-11, -30)]), BLACK)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(1, -17), Vector2(4, -17), Vector2(9, -33), Vector2(6, -33)]), BLACK)
-	# 후드
-	draw_circle(Vector2(0, -13), 7.0, HOOD)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-6, -17), Vector2(-3, -23), Vector2(-1, -18)]), HOOD)
-	# 얼굴(그림자)
-	draw_circle(Vector2(1.5, -12.5), 5.0, BLACK)
-	# 주황 눈 (기습 준비 상태면 붉게 빛난다)
-	var eye := Color(1.0, 0.2, 0.15) if ambush else EYE
-	draw_rect(Rect2(0, -14, 2, 3), eye)
-	draw_rect(Rect2(4, -14, 2, 3), eye)
+	# 걸을 때는 통통 튀고, 대시 중엔 앞으로 기운다
+	var hop := -absf(sin(_t * 12.0)) * 1.5 if moving and not dashing else 0.0
+	var tilt := 0.25 if dashing else 0.0
+	var src := Rect2(Vector2(SIZE.x if ambush else 0.0, 0.0), SIZE)
+	draw_set_transform(Vector2(0, 13 + hop), tilt, Vector2.ONE * PIXEL)
+	draw_texture_rect_region(TEX, Rect2(Vector2(-SIZE.x / 2.0, -SIZE.y), SIZE), src)
 	if ambush and not stealthed:
-		draw_circle(Vector2(3, -12.5), 6.0 + sin(_t * 12.0), Color(1.0, 0.2, 0.15, 0.18))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_circle(Vector2(1, -14), 7.0 + sin(_t * 12.0), Color(1.0, 0.2, 0.15, 0.18))

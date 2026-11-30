@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.10"
+const VERSION := "0.26.4"
 const MAX_ENEMIES := 500
 
 ## 타격감 (scripts/juice.gd). 흔들림 세기는 0~1.
@@ -334,6 +334,7 @@ const DUEL_BOSSES := ["gumiho"]
 const PARRY := {
 	"window": 0.25, "late": 0.08, "lockout": 0.35,
 	"posture": 3, "deathblow": 0.06,
+	"executions": 2,      # 그로기를 이만큼 내면 처형(즉시 처치). 보스 머리 위 붉은 점으로 보인다
 	"reach": 70.0,        # 할퀴기가 닿는 거리
 	"stand": 40.0,        # 연격 중 보스가 킬비와 떨어져 서는 거리
 	"follow": 260.0,      # 연격 중 보스가 킬비를 따라붙는 속도
@@ -341,6 +342,8 @@ const PARRY := {
 	"ring": 0.6,          # 공격 박자 고리가 이 시간 전에 나타나 줄어든다
 	"rest": 1.4,          # 연격 사이 쉬는 시간
 	"strike_mult": 1.0,   # 할퀴기 피해 = 보스 damage × 이 값
+	# 패링 성공 슬로모션: 게임 속도 slow_scale로 slow_time초(실제 시간). 연격 마지막 한 방은 slow_last초로 길게
+	"slow_scale": 0.3, "slow_time": 0.22, "slow_last": 0.55,
 }
 
 ## 구미호 연격 박자: 숫자는 앞 타격과의 간격(초). 첫 숫자는 예고부터 첫 타까지.
