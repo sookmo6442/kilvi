@@ -4,6 +4,9 @@ extends CanvasLayer
 ## 스페이스와 게임패드 A는 대시 버튼이기도 해서, HOLD_TIME초 길게 눌러야 골라진다
 ## (대시를 연타하다 카드가 뜨면 실수로 골라지지 않게). 누르는 동안 카드 아래 게이지가 찬다.
 ##
+## 새로고침: 레벨업마다 한 번, 버튼·R·게임패드 X로 카드 3장을 다시 뽑는다.
+## 다시 뽑을 때 카드가 룰렛처럼 빠르게 돌다가 왼쪽부터 차례로 멈춘다 (GameData.REROLL).
+##
 ## 카드 구조 (위 → 아래)
 ##   1. 아이콘 칸: res://art/icons/<id>.png 가 있으면 그 그림을, 없으면 빈 칸을 보여 준다.
 ##      오른쪽 아래에 배지 (새 기술 "NEW", 레벨업 "Lv.1▸2").
@@ -33,6 +36,17 @@ var _scrolls: Array[ScrollContainer] = []
 var _options: Array = []
 var _title: Label
 var _hold_bars: Array[ColorRect] = []
+var _reroll_btn: Button
+var _reroll: Callable # 새 카드 3장을 돌려주는 함수. 비어 있으면 새로고침 없음
+var _rerolls_left := 0
+## 룰렛: 카드마다 멈출 시각, 다음에 바뀔 시각. 다 멈추면 _spinning = false
+var _spinning := false
+var _spin_t := 0.0
+var _spin_next: Array[float] = []
+var _spin_stop: Array[float] = []
+var _spin_pool: Array = []
+var _faces: Array[Control] = [] # 카드 안쪽 내용. 룰렛이 넘어갈 때 아래에서 위로 미끄러져 들어온다
+const SLIDE := 14.0
 
 ## 스페이스·A로 고를 때 눌러야 하는 시간(초)
 const HOLD_TIME := 0.3
@@ -77,12 +91,28 @@ func _ready() -> void:
 	for i in 3:
 		row.add_child(_make_card(i))
 
+	var reroll_row := CenterContainer.new()
+	box.add_child(reroll_row)
+	_reroll_btn = Button.new()
+	_reroll_btn.focus_mode = Control.FOCUS_NONE # 방향키로 카드를 고를 때 걸리지 않게
+	_reroll_btn.add_theme_font_size_override("font_size", DESC_FONT_SIZE)
+	_reroll_btn.add_theme_color_override("font_color", UiStyle.CREAM)
+	_reroll_btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
+	_reroll_btn.add_theme_stylebox_override("normal", _card_box(INNER, UiStyle.ORANGE, 1))
+	_reroll_btn.add_theme_stylebox_override("hover", _card_box(CARD_RED, UiStyle.ORANGE, 2))
+	_reroll_btn.add_theme_stylebox_override("pressed", _card_box(CARD_RED_FOCUS, UiStyle.CREAM, 2))
+	_reroll_btn.add_theme_stylebox_override("disabled", _card_box(INNER, Color(1, 1, 1, 0.15), 1))
+	_reroll_btn.custom_minimum_size = Vector2(150, 24)
+	_reroll_btn.pressed.connect(_do_reroll)
+	reroll_row.add_child(_reroll_btn)
+
 
 
 func _make_card(i: int) -> Button:
 	var card := Button.new()
 	card.focus_mode = Control.FOCUS_ALL
 	card.custom_minimum_size = CARD_SIZE
+	card.clip_contents = true # 룰렛으로 미끄러지는 내용이 카드 밖으로 안 나가게
 	card.add_theme_stylebox_override("normal", _card_box(CARD_RED, Color(0.3, 0.05, 0.05), 2))
 	card.add_theme_stylebox_override("hover", _card_box(CARD_RED_FOCUS, UiStyle.ORANGE, 2))
 	card.add_theme_stylebox_override("focus", _card_box(CARD_RED_FOCUS, UiStyle.ORANGE, 3))
@@ -101,6 +131,7 @@ func _make_card(i: int) -> Button:
 	v.add_theme_constant_override("separation", 6)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(v)
+	_faces.append(v)
 
 	# 1. 아이콘 칸 (그림은 나중에 art/icons/에 넣으면 자동으로 뜬다)
 	var icon_row := CenterContainer.new()
@@ -195,25 +226,49 @@ func _make_card(i: int) -> Button:
 	return card
 
 
-func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -> void:
+## reroll: 새 카드 3장을 돌려주는 함수 (레벨업). 비우면 새로고침 버튼이 안 보인다 (특수 스킬 고르기).
+func open(options: Array, title: String = "레벨 업!", focus_index: int = 0, reroll: Callable = Callable()) -> void:
 	_title.text = title
+	_reroll = reroll
+	_rerolls_left = GameData.REROLL.per_level if reroll.is_valid() else 0
+	_spinning = false
+	_show_options(options)
+	_update_reroll_btn()
+	_holding = false
+	_set_hold(0.0)
+	visible = true
+	get_tree().paused = true
+	_cards[clampi(focus_index, 0, options.size() - 1)].grab_focus()
+
+
+func _update_reroll_btn() -> void:
+	_reroll_btn.visible = _reroll.is_valid()
+	_reroll_btn.disabled = _rerolls_left <= 0 or _spinning
+	_reroll_btn.text = "새로고침 [R]  %d회" % _rerolls_left if _rerolls_left > 0 else "새로고침 다 씀"
+
+
+## 카드 i에 옵션 o를 그린다
+func _fill_card(i: int, o: Dictionary) -> void:
+	_names[i].text = o.get("name", o.get("label", ""))
+	var school: String = o.get("school", "")
+	_schools[i].text = school
+	_schools[i].visible = school != ""
+	_colons[i].visible = school != ""
+	_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, GameData.PASSIVE_COLOR if school == GameData.PASSIVE_TAG else UiStyle.ORANGE))
+	_badges[i].text = o.get("badge", "")
+	_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
+	_scrolls[i].scroll_vertical = 0
+	var path: String = o.get("icon", "")
+	_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null
+
+
+func _show_options(options: Array) -> void:
 	_options = options
 	for i in _cards.size():
 		var c := _cards[i]
 		if i < options.size():
-			var o: Dictionary = options[i]
 			c.visible = true
-			_names[i].text = o.get("name", o.get("label", ""))
-			var school: String = o.get("school", "")
-			_schools[i].text = school
-			_schools[i].visible = school != ""
-			_colons[i].visible = school != ""
-			_schools[i].add_theme_color_override("font_color", GameData.SCHOOLS.get(school, GameData.PASSIVE_COLOR if school == GameData.PASSIVE_TAG else UiStyle.ORANGE))
-			_badges[i].text = o.get("badge", "")
-			_descs[i].text = _wrap(o.get("desc", ""), _descs[i])
-			_scrolls[i].scroll_vertical = 0
-			var path: String = o.get("icon", "")
-			_icons[i].texture = load(path) if path != "" and ResourceLoader.exists(path) else null
+			_fill_card(i, options[i])
 			c.pivot_offset = CARD_SIZE / 2.0
 		else:
 			c.visible = false
@@ -225,11 +280,98 @@ func open(options: Array, title: String = "레벨 업!", focus_index: int = 0) -
 		c.focus_neighbor_right = c.get_path_to(_cards[(i + 1) % n])
 		c.focus_neighbor_top = NodePath(".")
 		c.focus_neighbor_bottom = NodePath(".")
+
+
+## 새로고침: 새 카드를 뽑고 룰렛을 돌린다. 다 멈출 때까지 고를 수 없다.
+func _do_reroll() -> void:
+	if not visible or _spinning or _rerolls_left <= 0 or not _reroll.is_valid():
+		return
+	_rerolls_left -= 1
+	var R: Dictionary = GameData.REROLL
+	var fresh: Array = _reroll.call()
+	# 돌아가는 동안 스쳐 지나갈 카드들 (실제 후보에서 섞는다)
+	_spin_pool = fresh.duplicate()
+	for k in 3:
+		_spin_pool.append_array(_reroll.call())
+	_spin_pool.append_array(_options)
+	# 같은 카드가 여러 번 들어가지 않게
+	var seen := {}
+	_spin_pool = _spin_pool.filter(func(o):
+		var key: String = o.kind + o.id
+		if seen.has(key):
+			return false
+		seen[key] = true
+		return true)
+	var focus := 0
+	for i in _cards.size():
+		if _cards[i].has_focus():
+			focus = i
+	_show_options(fresh)
+	_spinning = true
+	_spin_t = 0.0
+	_spin_next.clear()
+	_spin_stop.clear()
+	for i in _options.size():
+		_spin_next.append(0.0)
+		_spin_stop.append(R.spin_time + R.stop_gap * i)
 	_holding = false
 	_set_hold(0.0)
-	visible = true
-	get_tree().paused = true
-	_cards[clampi(focus_index, 0, options.size() - 1)].grab_focus()
+	_update_reroll_btn()
+	_cards[clampi(focus, 0, _options.size() - 1)].grab_focus()
+
+
+## 룰렛에서 카드 i에 잠깐 보일 카드. 지금 다른 카드에 떠 있는 것과 겹치지 않게 고른다.
+func _spin_face(i: int) -> Dictionary:
+	var o: Dictionary = _spin_pool[randi() % _spin_pool.size()]
+	for _try in 6:
+		var dup := false
+		for j in _names.size():
+			if _names[j].text == o.get("name", "") and _cards[j].visible:
+				dup = true
+		if not dup:
+			break
+		o = _spin_pool[randi() % _spin_pool.size()]
+	return o
+
+
+func _update_spin(delta: float) -> void:
+	var R: Dictionary = GameData.REROLL
+	_spin_t += delta
+	var all_stopped := true
+	for i in _options.size():
+		var stop: float = _spin_stop[i]
+		if _spin_t >= stop:
+			if _spin_next[i] >= 0.0: # 방금 멈췄다: 진짜 카드를 보여 주고 톡 튀어오른다
+				_spin_next[i] = -1.0
+				_fill_card(i, _options[i])
+				_cards[i].modulate = Color.WHITE
+				_cards[i].scale = Vector2.ONE * R.stop_pop
+				_faces[i].position.y = 8.0 + SLIDE * 0.5
+				Sfx.play("levelup")
+			continue
+		all_stopped = false
+		if _spin_t >= _spin_next[i]:
+			# 멈출 때가 가까울수록 천천히 넘어간다
+			var k := clampf(_spin_t / stop, 0.0, 1.0)
+			_spin_next[i] = _spin_t + lerpf(R.tick_fast, R.tick_slow, k * k)
+			_fill_card(i, _spin_face(i))
+			_cards[i].modulate = Color(1, 1, 1, 0.75)
+			_faces[i].position.y = 8.0 + SLIDE
+			Sfx.play("kill")
+	# 미끄러진 내용은 제자리로 (VBox의 원래 위치는 위 여백 8)
+	for i in _options.size():
+		_faces[i].position.y = lerpf(_faces[i].position.y, 8.0, minf(1.0, delta * 22.0))
+	# 멈춘 카드 크기를 원래대로 (포커스된 카드는 1.05)
+	for i in _options.size():
+		if _spin_next[i] < 0.0:
+			var target := 1.05 if _cards[i].has_focus() else 1.0
+			_cards[i].scale = _cards[i].scale.lerp(Vector2.ONE * target, minf(1.0, delta * 14.0))
+	if all_stopped and _spin_t >= _spin_stop[_spin_stop.size() - 1] + 0.15:
+		_spinning = false
+		for i in _options.size():
+			_faces[i].position.y = 8.0
+			_on_card_focus(i, _cards[i].has_focus())
+		_update_reroll_btn()
 
 
 func _on_card_focus(i: int, focused: bool) -> void:
@@ -246,9 +388,29 @@ static func _is_dash_confirm(event: InputEvent) -> bool:
 	return false
 
 
+## R·게임패드 X: 새로고침
+static func _is_reroll_key(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return event.pressed and not event.echo and (event.keycode == KEY_R or event.physical_keycode == KEY_R)
+	if event is InputEventJoypadButton:
+		return event.pressed and event.button_index == JOY_BUTTON_X
+	return false
+
+
 func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _is_reroll_key(event):
+		get_viewport().set_input_as_handled()
+		_do_reroll()
+		return
+	# 룰렛이 도는 동안은 아무것도 고를 수 없다
+	if _spinning and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+		if not event.is_action("ui_left") and not event.is_action("ui_right"):
+			get_viewport().set_input_as_handled()
+			return
 	# GUI보다 먼저 받아서, 스페이스·A가 카드 버튼을 바로 누르지 못하게 한다
-	if not visible or not _is_dash_confirm(event):
+	if not _is_dash_confirm(event):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_echo():
@@ -262,7 +424,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or not _holding:
+	if not visible:
+		return
+	if _spinning:
+		_update_spin(delta)
+		return
+	if not _holding:
 		return
 	_hold_t += delta
 	_set_hold(_hold_t / HOLD_TIME)
@@ -305,7 +472,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_pressed(i: int) -> void:
-	if not visible or i >= _options.size():
+	if not visible or _spinning or i >= _options.size():
 		return
 	visible = false
 	_holding = false
