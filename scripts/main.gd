@@ -529,12 +529,19 @@ func _update_duel_camera(delta: float) -> void:
 
 
 ## 보스가 패링당했을 때 (boss.gd가 부른다): 팅 + 불꽃 + 짧은 멈칫
-func on_parry(pos: Vector2) -> void:
+## last: 연격의 마지막 한 방이면 슬로모션을 길게, 화면도 더 번쩍
+func on_parry(pos: Vector2, last: bool = false) -> void:
+	var P: Dictionary = GameData.PARRY
 	Sfx.play("parry")
 	var fx: Node2D = preload("res://scripts/effects/parry_spark.gd").new()
 	fx.position = pos
 	world.add_child(fx)
 	_hitstop(0.04)
+	# 슬로모션: 멈칫이 풀리면 잠깐 느리게 흐른다
+	_slowmo(P.slow_scale, P.slow_last if last else P.slow_time)
+	hud.flash_screen(Color(0.8, 0.9, 1.0, 0.22 if last else 0.1))
+	if last:
+		post_fx.execution_flash(0.5)
 
 
 func _on_boss_staggered(b: Boss) -> void:

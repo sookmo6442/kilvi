@@ -337,7 +337,7 @@ func _parried(ang: float) -> void:
 	_knock = -Vector2.from_angle(ang) * 140.0
 	var main := get_tree().current_scene
 	if main and main.has_method("on_parry"):
-		main.on_parry(global_position.lerp(player.global_position, 0.55))
+		main.on_parry(global_position.lerp(player.global_position, 0.55), _strikes.is_empty() and _late.size() <= 1)
 	_parry_posture = true
 	for i in GameData.PARRY.posture:
 		add_mark()
