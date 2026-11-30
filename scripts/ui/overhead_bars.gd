@@ -53,6 +53,16 @@ func _draw() -> void:
 		if fill > 0.0:
 			draw_rect(Rect2(sx, y, roundf(seg_w * fill), DASH_H), DASH_COLOR if i < charges else DASH_COLOR.darkened(0.25))
 
+	# 기세: 바 아래 작은 불꽃 점 (쌓인 만큼, 사라지기 직전 깜빡임)
+	if p.momentum > 0:
+		var my := Y + HP_H + GAP + DASH_H + 3.0
+		var blink: bool = p._momentum_left < 0.5 and fmod(_t, 0.2) < 0.1
+		for i in p.momentum:
+			var mx: float = x + 2.0 + i * 4.5
+			draw_rect(Rect2(mx - 1.5, my - 1.5, 3, 3), BG)
+			if not blink:
+				draw_rect(Rect2(mx - 1, my - 1, 2, 2), Color(1.0, 0.45 + 0.1 * i, 0.15))
+
 	# 받아치기: 바 오른쪽 작은 방패. 준비되면 밝게 빛나고, 쿨타임 중에는 아래부터 차오른다.
 	if p.weapon_level("counter") > 0:
 		var c := Vector2(x + WIDTH + 5.0, Y + 2.5)

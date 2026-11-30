@@ -18,6 +18,8 @@ var behavior := "chase"
 var dead := false
 ## 달빛 모래: 0보다 크면 모든 적과 적 탄이 멈춘다(main이 줄인다).
 static var frozen_left := 0.0
+## 킬비의 치명타 확률 (네잎클로버). 치명타는 피해 2배. 판 시작 때 0으로.
+static var crit_chance := 0.0
 var slow_time := 0.0
 
 ## 암살 표식: 쿠나이에 맞을 때마다 1개. mark_limit개가 되면 즉시 처형.
@@ -37,6 +39,7 @@ var separation := Vector2.ZERO
 
 var _knock := Vector2.ZERO
 var _flash := 0.0
+var _crit := 0.0 # 치명타를 맞으면 잠깐 노랗게 번쩍
 var _t := 0.0
 var _charge_timer := 0.0
 var _charge_dir := Vector2.ZERO
@@ -157,6 +160,10 @@ func _physics_process(delta: float) -> void:
 					to_player = player.global_position - global_position
 				_charge_dir = to_player.normalized()
 				_windup = d.windup
+				# 화면 안에서 예고할 때만 소리(멀리 있는 적까지 울리면 시끄럽다)
+				var off := (global_position - player.global_position).abs()
+				if off.x < 480.0 and off.y < 270.0:
+					Sfx.play("warn")
 				_windup_len = d.dash_len
 				dir = Vector2.ZERO
 	elif behavior == "charge":
@@ -184,6 +191,10 @@ func _physics_process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 		if _flash <= 0.0:
+			queue_redraw()
+	if _crit > 0.0:
+		_crit -= delta
+		if _crit <= 0.0:
 			queue_redraw()
 	# 좌우 방향 + 살랑임
 	var flip := -1.0 if to_player.x < 0.0 else 1.0
@@ -253,6 +264,9 @@ func _process(delta: float) -> void:
 func take_damage(amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead:
 		return
+	if crit_chance > 0.0 and amount < hp and randf() < crit_chance:
+		amount *= 2.0
+		_crit = 0.15
 	hp -= amount
 	_knock += knockback * (1.0 - knock_resist)
 	_flash = 0.08
@@ -295,7 +309,7 @@ func _draw() -> void:
 		var blink := 0.35 + 0.35 * sin(_t * 30.0)
 		draw_line(Vector2.ZERO, local, Color(1.0, 0.2, 0.15, blink), 2.0)
 		draw_circle(local, 3.0, Color(1.0, 0.2, 0.15, blink))
-	var c := Color.WHITE if _flash > 0.0 else color
+	var c := Color(1.0, 0.9, 0.2) if _crit > 0.0 else (Color.WHITE if _flash > 0.0 else color)
 	if type_id == "wisp":
 		draw_circle(Vector2.ZERO, radius, c)
 		draw_colored_polygon(PackedVector2Array([
@@ -364,7 +378,26 @@ func _draw_marks() -> void:
 			var c := Color(1.0, 0.25, 0.2) if i < marks else Color(0, 0, 0, 0.35)
 			draw_rect(Rect2(-w / 2.0 + i * 4.0, 0, 3, 3), c)
 	_draw_status(inv)
+	if is_target:
+		_draw_target_arrow()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 표적 임무: 화면 밖이면 가장자리에 깜빡이는 주황 화살표와 조준 표시 (보스의 빨간 화살표와 구분)
+func _draw_target_arrow() -> void:
+	# 좌우 뒤집힘·크기·흔들림을 되돌려 월드 방향 그대로 그린다
+	draw_set_transform_matrix(get_global_transform().affine_inverse() * Transform2D(0.0, global_position))
+	var at := SpecialItem.offscreen_point(self, player)
+	if at == Vector2.INF:
+		return
+	var col := Color(1.0, 0.55, 0.1, 0.6 + 0.4 * absf(sin(_t * 6.0)))
+	SpecialItem.draw_offscreen_arrow(self, player, col, 1.8)
+	# 화살표 안쪽(화면 가운데 쪽)에 작은 조준 표시
+	var c := at - (global_position - player.global_position).normalized() * 16.0
+	draw_circle(c, 7.0, Color(0, 0, 0, 0.55))
+	draw_arc(c, 5.0, 0, TAU, 16, col, 1.5)
+	draw_line(c + Vector2(-7, 0), c + Vector2(7, 0), col, 1.0)
+	draw_line(c + Vector2(0, -7), c + Vector2(0, 7), col, 1.0)
 
 
 func _draw_status(inv: Vector2) -> void:

@@ -17,6 +17,7 @@ var _patch_left := 0.0
 var burning := 0.0 # 들불로 불붙은 남은 시간
 var _burn_tick := 0.0
 var burn_dps := 6.0
+var giant := false # 목둔 8레벨: 가운데에 거대한 나무가 솟는다
 
 
 func _ready() -> void:
@@ -100,6 +101,14 @@ func _draw() -> void:
 		var tip := base + Vector2(sin(a * 3.0) * 4.0, -14.0 * spring * (1.2 if _grown else 1.0))
 		draw_line(base, tip, Color(0.25, 0.6, 0.2, fade), 2.5)
 		draw_circle(tip, 2.0, Color(0.45, 0.85, 0.35, fade))
+	if giant:
+		# 거대한 나무: 굵은 줄기와 둥근 잎
+		var h := 46.0 * spring
+		draw_rect(Rect2(-6, -h, 12, h), Color(0.4, 0.26, 0.14, fade))
+		draw_rect(Rect2(-6, -h, 4, h), Color(0.3, 0.19, 0.1, fade))
+		draw_circle(Vector2(0, -h - 10), 22.0 * spring, Color(0.22, 0.55, 0.2, fade))
+		draw_circle(Vector2(-14, -h), 14.0 * spring, Color(0.28, 0.62, 0.24, fade))
+		draw_circle(Vector2(14, -h - 2), 15.0 * spring, Color(0.25, 0.58, 0.22, fade))
 	if burning > 0.0:
 		# 들불: 덩굴을 타고 불길
 		for i in n:

@@ -20,10 +20,12 @@ const WEAPON_SCRIPTS := {
 	"burst": preload("res://scripts/weapons/body_tech.gd"),
 	"clone": preload("res://scripts/weapons/body_tech.gd"),
 	"counter": preload("res://scripts/weapons/body_tech.gd"),
+	"flurry": preload("res://scripts/weapons/flurry.gd"),
 	"fire": preload("res://scripts/weapons/fire_jutsu.gd"),
 	"water": preload("res://scripts/weapons/water_jutsu.gd"),
 	"thunder": preload("res://scripts/weapons/thunder_jutsu.gd"),
 	"wood": preload("res://scripts/weapons/wood_jutsu.gd"),
+	"wind": preload("res://scripts/weapons/wind_jutsu.gd"),
 }
 
 const DASH_DISTANCE := 64.0
@@ -48,6 +50,9 @@ var duration := 1.0
 var extra_projectiles := 0
 var speed_mult := 1.0
 var pickup_mult := 1.0
+var cooldown_mult := 1.0 # 달빛 염주
+var damage_taken_mult := 1.0 # 두꺼운 가죽
+var xp_bonus := 1.0 # 네잎클로버
 
 
 ## 공격 범위가 눈에 보이도록 크기는 범위 증가분의 2배로 키운다.
@@ -102,6 +107,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_invuln = maxf(_invuln - delta, 0.0)
 	counter_cd_left = maxf(counter_cd_left - delta, 0.0)
+	if momentum > 0:
+		_momentum_left -= delta
+		if _momentum_left <= 0.0:
+			momentum = 0
 	_recharge_dash(delta)
 	skill_cooldown_left = maxf(skill_cooldown_left - delta, 0.0)
 	if stealth_left > 0.0:
@@ -115,16 +124,14 @@ func _physics_process(delta: float) -> void:
 	if move_dir != Vector2.ZERO:
 		facing = move_dir.normalized()
 
-	_double_grace = maxf(_double_grace - delta, 0.0)
+	_dash_buffer = maxf(_dash_buffer - delta, 0.0)
 	if _dash_time > 0.0:
 		_dash_time -= delta
 		position += _dash_dir * _dash_speed * delta
 		if _body_dash:
 			_update_body_dash(delta)
-		if _dash_time <= 0.0:
-			_double_grace = DOUBLE_GRACE
 		if Input.is_action_just_pressed("dash"):
-			_try_clone()
+			_dash_buffer = DASH_BUFFER # 대시 중에 누른 건 끝나자마자 다음 대시로
 	else:
 		position += move_dir * base_speed * speed_mult * delta
 		_handle_dash_input(delta)
@@ -144,9 +151,11 @@ func _body_dash_visible() -> bool:
 
 
 func _start_dash() -> void:
+	Sfx.play("dash")
 	dash_charges -= 1
 	if dash_cooldown_left <= 0.0:
 		dash_cooldown_left = dash_cooldown()
+		_refund_budget = dash_cooldown() * GameData.BODY_REFUND_MAX
 	_dash_dir = facing
 	# 질풍 레벨이 오를수록 더 멀리 간다(시간은 조금만 늘려 더 빨라 보이게)
 	var mult := _body_tech("gale", "dash_mult") if weapon_level("gale") > 0 else 1.0
@@ -157,43 +166,87 @@ func _start_dash() -> void:
 	_gale_hit.clear()
 	_dash_start = position
 	_afterimage_t = 0.0
-	_clone_ready = weapon_level("clone") > 0
 	_spawn_puff(position)
+	if weapon_level("clone") > 0:
+		_clone_rush()
 
 
 # --- 체술: 대시 버튼을 강화한다 ------------------------------------------
 # 질풍(gale): 대시가 지나간 길의 적을 베고, 끝에서 초승달 검기를 휘두른다.
 #   레벨마다 대시가 길어지고, 3·6레벨에 대시 충전 +1.
 # 잔영 폭발(burst): 대시가 끝나면 도착점이 터진다. 4·7레벨에는 지나온 잔영도 차례로 터진다.
-# 그림자 분신(clone): 대시 중(또는 끝난 직후 DOUBLE_GRACE초)에 한 번 더 누르면
-#   출발한 자리에 분신이 남아 적을 끌어모았다가 터진다. 대시 충전은 쓰지 않는다.
-const DOUBLE_GRACE := 0.15
+# 분신 돌격(clone): 대시할 때 분신이 양옆에서 같이 돌진해 도착점에서 함께 벤다.
+# 난무(flurry): weapons/flurry.gd. 가까운 적을 자동으로 연속 베기.
 const Afterimage := preload("res://scripts/effects/afterimage.gd")
 const GaleTrail := preload("res://scripts/effects/gale_trail.gd")
 const SlashArc := preload("res://scripts/effects/slash_arc.gd")
 const BurstChain := preload("res://scripts/effects/burst_chain.gd")
-const ShadowClone := preload("res://scripts/effects/shadow_clone.gd")
+const CloneRush := preload("res://scripts/effects/clone_rush.gd")
 
 var dash_charges := 1
 var _body_dash := false
 var _gale_hit := {}
 var _dash_start := Vector2.ZERO
 var _afterimage_t := 0.0
-var _clone_ready := false # 이번 대시에서 분신을 아직 안 남겼다
-var _double_grace := 0.0
 
 
-## 체술 숙련: 체술 기술을 키울수록 대시가 빨리 찬다
 func dash_cooldown() -> float:
-	var lv := 0
+	return DASH_COOLDOWN * cooldown_mult
+
+
+func has_body_tech() -> bool:
 	for id in GameData.BODY_TECHS:
-		lv += weapon_level(id)
-	return DASH_COOLDOWN - minf(GameData.DASH_CD_MAX_CUT, lv * GameData.DASH_CD_PER_BODY_LV)
+		if weapon_level(id) > 0:
+			return true
+	return false
+
+
+var _refund_budget := 0.0 # 한 번 충전되는 동안 숙련으로 줄일 수 있는 남은 시간
+
+## 체술 숙련: 가까이서 적이 죽으면 대시가 조금 바로 찬다 (main이 적이 죽을 때 부른다)
+func on_enemy_killed_at(pos: Vector2) -> void:
+	if dash_cooldown_left <= 0.0 or not has_body_tech():
+		return
+	if pos.distance_to(global_position) <= GameData.BODY_NEAR_KILL and _refund_budget > 0.0:
+		var r := minf(GameData.BODY_KILL_DASH_REFUND, _refund_budget)
+		_refund_budget -= r
+		dash_cooldown_left = maxf(dash_cooldown_left - r, 0.01)
+
+
+# --- 기세: 체술로 맞힐 때마다 쌓이고, 체술 피해가 오른다 ----------------
+var momentum := 0
+var _momentum_left := 0.0
+
+
+func momentum_mult() -> float:
+	return 1.0 + GameData.MOMENTUM_DMG * momentum
+
+
+## 체술 타격 한 번: 기세 배율을 곱해 때리고 기세를 쌓는다
+func body_hit(enemy: Enemy, dmg: float, knock: Vector2 = Vector2.ZERO) -> void:
+	enemy.take_damage(dmg * momentum_mult(), knock)
+	momentum = mini(momentum + 1, GameData.MOMENTUM_MAX)
+	_momentum_left = GameData.MOMENTUM_TIME
+
+
+## 타격감: 짧은 멈칫
+func hitstop(t: float = 0.03) -> void:
+	var m := get_tree().current_scene
+	if m and m.has_method("_hitstop"):
+		m._hitstop(t)
 
 
 ## 두 기술을 모두 들었으면 조합이 켜진다
 func has_combo(a: String, b: String) -> bool:
 	return weapon_level(a) > 0 and weapon_level(b) > 0
+
+
+## 인술 숙련: 인술 레벨 합에 따른 범위 배율
+func ninja_area() -> float:
+	var lv := 0
+	for id in GameData.NINJA_TECHS:
+		lv += weapon_level(id)
+	return 1.0 + minf(GameData.NINJA_AREA_MAX, (lv / GameData.NINJA_PER_LV) * GameData.NINJA_AREA_STEP)
 
 
 ## 비술 숙련: 비술 레벨 합에 따른 관통 보너스
@@ -219,6 +272,7 @@ func _recharge_dash(delta: float) -> void:
 	if dash_cooldown_left <= 0.0:
 		dash_charges += 1
 		dash_cooldown_left = dash_cooldown() if dash_charges < cap else 0.0
+		_refund_budget = dash_cooldown() * GameData.BODY_REFUND_MAX
 
 
 func _body_tech(id: String, key: String) -> float:
@@ -231,14 +285,18 @@ func _body_size(id: String) -> float:
 	return 1.0 + GameData.SIZE_PER_LEVEL * (weapon_level(id) - 1)
 
 
+## 대시 입력 버퍼: 쿨타임이 끝나기 직전이나 대시 중에 누른 것도 DASH_BUFFER초 동안 기억했다가 바로 쓴다.
+## (딱 맞춰 누르지 않으면 대시가 안 나가는 것처럼 느껴지던 문제)
+const DASH_BUFFER := 0.25
+var _dash_buffer := 0.0
+
+
 func _handle_dash_input(_delta: float) -> void:
-	if not Input.is_action_just_pressed("dash"):
-		return
-	# 대시가 막 끝났을 때 누른 것도 분신으로 받아 준다(두 번 빠르게 누르기)
-	if _double_grace > 0.0 and _clone_ready:
-		_try_clone()
-		return
-	if dash_charges > 0:
+	var pressed := Input.is_action_just_pressed("dash")
+	if pressed:
+		_dash_buffer = DASH_BUFFER
+	if _dash_buffer > 0.0 and dash_charges > 0:
+		_dash_buffer = 0.0
 		_start_dash()
 
 
@@ -256,7 +314,7 @@ func _update_body_dash(delta: float) -> void:
 				continue
 			if position.distance_to(enemy.global_position) <= r + enemy.radius * enemy.size_mult:
 				_gale_hit[enemy.get_instance_id()] = true
-				enemy.take_damage(dmg, _dash_dir.orthogonal() * (90.0 if randf() < 0.5 else -90.0))
+				body_hit(enemy, dmg, _dash_dir.orthogonal() * (90.0 if randf() < 0.5 else -90.0))
 	if _dash_time <= 0.0:
 		_body_dash = false
 		if weapon_level("gale") > 0 and world:
@@ -267,6 +325,9 @@ func _update_body_dash(delta: float) -> void:
 			_gale_crescent()
 		if weapon_level("burst") > 0 and world:
 			_burst()
+		# 난무 돌입: 대시가 끝나면 난무가 바로 시작
+		if weapon_level("gale") > 0 and weapon_level("flurry") > 0:
+			weapons["flurry"].start_combo()
 
 
 func _spawn_afterimage() -> void:
@@ -307,7 +368,7 @@ func _gale_crescent() -> void:
 			# 킬비 바로 옆은 방향과 상관없이 맞는다
 			if to.length() > 10.0 and absf(angle_difference(center, to.angle())) > sweep / 2.0:
 				continue
-			enemy.take_damage(dmg, to.normalized() * 120.0)
+			body_hit(enemy, dmg, to.normalized() * 120.0)
 
 
 ## 잔영 폭발: 지나온 길과 도착점이 차례로 터진다. 레벨마다 잔영 폭발 +1(1레벨은 도착점만).
@@ -316,7 +377,7 @@ func _burst() -> void:
 	var trail_points := lv - 1
 	var r := _body_tech("burst", "radius") * area * _body_size("burst")
 	var chain: Node2D = BurstChain.new()
-	chain.damage = _body_tech("burst", "damage") * might
+	chain.damage = _body_tech("burst", "damage") * might * momentum_mult()
 	var t := 0.05
 	for i in trail_points:
 		var k := float(i + 1) / float(trail_points + 1)
@@ -330,26 +391,36 @@ func _burst() -> void:
 	world.add_child(chain)
 
 
-## 그림자 분신: 출발한 자리에 분신을 남긴다. 한 번의 대시에 하나.
-func _try_clone() -> void:
-	if not _clone_ready or world == null:
+## 분신 돌격: 대시할 때 분신이 양옆에서 같이 돌진해 도착점에서 함께 벤다. 4·7레벨에 분신 +1.
+func _clone_rush() -> void:
+	if world == null:
 		return
-	_clone_ready = false
-	_double_grace = 0.0
-	var c: Node2D = ShadowClone.new()
-	c.player = self
-	c.position = _dash_start
-	c.facing_x = signf(_visual.scale.x)
-	c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
-	c.radius = _body_tech("clone", "radius") * area * _body_size("clone")
-	c.damage = _body_tech("clone", "damage") * might
-	world.add_child(c)
-	_spawn_puff(_dash_start)
+	var lv := weapon_level("clone")
+	var n := 1 + (1 if lv >= 4 else 0) + (1 if lv >= 7 else 0)
+	var side_d := _body_tech("clone", "side")
+	var dist := _dash_speed * _dash_time
+	for i in n:
+		# 1마리: 한쪽 옆, 2마리: 양옆, 3마리: 양옆 + 조금 뒤
+		var sgn := 1.0 if i % 2 == 0 else -1.0
+		if randf() < 0.5 and n == 1:
+			sgn = -1.0
+		var off := _dash_dir.orthogonal() * side_d * sgn * (1.0 if i < 2 else 0.0) - _dash_dir * (14.0 if i >= 2 else 0.0)
+		var c: Node2D = CloneRush.new()
+		c.player = self
+		c.from = position + off
+		c.to = position + off + _dash_dir * dist
+		c.time = _dash_time + 0.03 * i
+		c.radius = _body_tech("clone", "radius") * area * _body_size("clone")
+		c.damage = _body_tech("clone", "damage") * might
+		c.gale = weapon_level("gale") > 0 # 함께 베기
+		c.burst = weapon_level("burst") > 0 # 세 곳 폭발
+		c.facing_x = signf(_visual.scale.x)
+		world.add_child(c)
 
 
 # --- 체술: 받아치기 ----------------------------------------------------
 # 맞는 순간 피해를 막고 주위를 한 바퀴 벤다. 쿨타임마다 한 번. 다른 체술과 조합:
-#   질풍: 대시가 바로 찬다 / 잔영 폭발: 받아친 자리가 터진다 / 그림자 분신: 받아친 자리에 분신.
+#   받아치면 대시가 바로 찬다. 잔영 폭발: 받아친 자리가 터진다 / 난무: 받아친 뒤 난무가 한 번에.
 var counter_cd_left := 0.0
 
 
@@ -361,7 +432,7 @@ func _try_counter() -> bool:
 	if not counter_ready() or world == null:
 		return false
 	var lv := weapon_level("counter")
-	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown"))
+	counter_cd_left = maxf(2.5, _body_tech("counter", "cooldown")) * cooldown_mult
 	_invuln = maxf(_invuln, 0.5 if lv < 4 else 0.8)
 	var r := _body_tech("counter", "radius") * area * _body_size("counter")
 	var dmg := _body_tech("counter", "damage") * might
@@ -381,7 +452,7 @@ func _try_counter() -> bool:
 			continue
 		var to := enemy.global_position - position
 		if to.length() <= r + enemy.radius * enemy.size_mult:
-			enemy.take_damage(dmg, to.normalized() * 220.0)
+			body_hit(enemy, dmg, to.normalized() * 220.0)
 			if not enemy.dead:
 				enemy.add_mark()
 	# 5레벨부터 주변 적 탄을 지운다
@@ -389,9 +460,9 @@ func _try_counter() -> bool:
 		for b in get_tree().get_nodes_in_group("enemy_bullets"):
 			if b.global_position.distance_to(position) < r * 1.6:
 				b.queue_free()
+	# 받아치면 대시가 바로 찬다 (예전 반격 질주 조합이 기본이 됨)
+	dash_charges = mini(dash_charges + 1, max_dash_charges())
 	# 조합
-	if weapon_level("gale") > 0:
-		dash_charges = mini(dash_charges + 1, max_dash_charges())
 	if weapon_level("burst") > 0:
 		var chain: Node2D = BurstChain.new()
 		chain.damage = _body_tech("burst", "damage") * might
@@ -399,18 +470,10 @@ func _try_counter() -> bool:
 		chain.delays.append(0.08)
 		chain.radii.append(_body_tech("burst", "radius") * area * _body_size("burst"))
 		world.add_child(chain)
-	if weapon_level("clone") > 0:
-		var c: Node2D = ShadowClone.new()
-		c.player = self
-		c.position = position
-		c.facing_x = signf(_visual.scale.x)
-		c.life = _body_tech("clone", "life") * duration # 분신이 남아 있는 시간에만 지속시간 적용
-		c.radius = _body_tech("clone", "radius") * area * _body_size("clone")
-		c.damage = _body_tech("clone", "damage") * might
-		world.add_child(c)
-	var m := get_tree().current_scene
-	if m and m.has_method("_hitstop"):
-		m._hitstop(0.06)
+	# 반격 난무: 받아친 뒤 난무가 한 번에 몰아친다
+	if weapon_level("flurry") > 0:
+		weapons["flurry"].start_combo(true)
+	hitstop(0.06)
 	return true
 
 
@@ -424,7 +487,7 @@ func _spawn_puff(at: Vector2) -> void:
 func skill_cooldown() -> float:
 	if skill_id == "":
 		return 1.0
-	return GameData.SKILLS[skill_id].cooldown * (1.0 - GameData.SKILL_CD_CUT_PER_LV * (skill_level - 1))
+	return GameData.SKILLS[skill_id].cooldown * (1.0 - GameData.SKILL_CD_CUT_PER_LV * (skill_level - 1)) * cooldown_mult
 
 
 ## Q 키로 쓰는 스킬. 자동 스킬(통나무 둔갑)은 여기서 아무것도 하지 않는다.
@@ -598,7 +661,8 @@ func take_damage(amount: float) -> void:
 		return
 	if _try_substitution():
 		return
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - amount * damage_taken_mult, 0.0)
+	Sfx.play("hurt")
 	_invuln = INVULN_TIME
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0.0:
@@ -620,7 +684,7 @@ func grant_levelups(count: int) -> void:
 func add_xp(amount: int) -> void:
 	if is_dead:
 		return
-	var gain := amount * GameData.XP_MULT + _xp_frac
+	var gain := amount * GameData.XP_MULT * xp_bonus + _xp_frac
 	xp += int(gain)
 	_xp_frac = gain - int(gain)
 	var gained := false
@@ -672,10 +736,20 @@ func evolve_weapon(id: String) -> void:
 
 func add_passive(id: String) -> void:
 	passives[id] = passive_level(id) + 1
+	var S: Dictionary = GameData.PASSIVE_STATS
 	match id:
-		"wraps": extra_projectiles += 1
-		"fur": area += 0.10
-		"collar": duration += 0.15
-		"charm": might += 0.10
-		"legs": speed_mult += 0.08
-		"ears": pickup_mult += 0.25
+		"wraps": extra_projectiles += int(S.wraps)
+		"fur": area += S.fur
+		"collar": duration += S.collar
+		"charm": might += S.charm
+		"legs": speed_mult += S.legs
+		"ears": pickup_mult += S.ears
+		"pouch":
+			max_hp += S.pouch
+			hp += S.pouch
+			hp_changed.emit(hp, max_hp)
+		"hide": damage_taken_mult = maxf(0.3, damage_taken_mult - S.hide)
+		"moon": cooldown_mult = maxf(0.5, cooldown_mult - S.moon)
+		"clover":
+			xp_bonus += S.clover_xp
+			Enemy.crit_chance += S.clover_crit

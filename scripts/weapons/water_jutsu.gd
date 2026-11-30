@@ -3,6 +3,7 @@ extends Weapon
 ## 매 레벨: 유도탄 +1, 크기 +10%, 피해 증가, 쿨타임 감소
 
 const WaterBolt := preload("res://scripts/weapons/water_bolt.gd")
+const TidalWave := preload("res://scripts/effects/tidal_wave.gd")
 
 
 func get_cooldown() -> float:
@@ -26,6 +27,14 @@ func fire() -> void:
 		b.damage = tech("water", "damage") * player.might
 		b.wet_time = GameData.TECH.water.wet_time * player.duration
 		b.slow_time = GameData.TECH.water.slow_time * player.duration
-		b.splash_radius = GameData.TECH.water.splash * player.area * lv_size()
+		b.splash_radius = GameData.TECH.water.splash * player.area * lv_size() * player.ninja_area() * (1.5 if level >= 4 else 1.0)
 		b.scale = Vector2.ONE * lv_size()
 		player.world.add_child(b)
+	# 8레벨: 쏠 때마다 킬비 둘레로 파도가 퍼진다
+	if level >= 8:
+		var w: Node2D = TidalWave.new()
+		w.position = player.global_position
+		w.max_radius = 130.0 * player.area * player.ninja_area()
+		w.damage = tech("water", "damage") * player.might * 1.5
+		w.wet_time = GameData.TECH.water.wet_time * player.duration
+		player.world.add_child(w)

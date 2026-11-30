@@ -34,7 +34,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown_left -= delta
 	if _cooldown_left <= 0.0 and can_fire():
-		_cooldown_left = get_cooldown()
+		_cooldown_left = get_cooldown() * player.cooldown_mult
 		fire()
 
 

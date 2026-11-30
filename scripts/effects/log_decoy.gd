@@ -1,18 +1,16 @@
 extends Node2D
 ## 통나무 둔갑으로 남는 통나무. 2초 동안 적을 끌어모았다가 터진다.
 
-const LIFE := 2.0
-const BLAST_RADIUS := 56.0
-
 var player: Player
 var level := 1 # 통나무 둔갑 단계
-var _blast := BLAST_RADIUS
-var _life := LIFE
+var _blast: float = GameData.LOG.blast_radius
+var _life: float = GameData.LOG.life
 
 
 func _ready() -> void:
 	z_index = 0
-	_blast = BLAST_RADIUS * (1.4 if level >= 3 else 1.0) * (1.4 if level >= 4 else 1.0)
+	var mults: Array = GameData.LOG.radius_mult
+	_blast = GameData.LOG.blast_radius * float(mults[clampi(level, 0, mults.size() - 1)])
 
 
 func _process(delta: float) -> void:
@@ -33,12 +31,12 @@ func _explode() -> void:
 			enemy.take_damage(dmg, to.normalized() * 200.0)
 			if level >= 3 and not enemy.dead:
 				enemy.apply_burn(3.0, 6.0)
-	if level >= 3:
-		var fx: Node2D = preload("res://scripts/effects/explosion.gd").new()
-		fx.position = position
-		fx.radius = _blast
-		fx.color = Color(1.0, 0.5, 0.15)
-		get_parent().add_child(fx)
+	# 폭발 범위가 단계마다 커지는 게 보이도록 모든 단계에서 폭발 효과를 그린다
+	var fx: Node2D = preload("res://scripts/effects/explosion.gd").new()
+	fx.position = position
+	fx.radius = _blast
+	fx.color = Color(1.0, 0.5, 0.15) if level >= 3 else Color(0.85, 0.7, 0.45)
+	get_parent().add_child(fx)
 	if level >= 4:
 		# 거대 통나무가 떨어져 한 번 더 쿵
 		var giant: Node2D = preload("res://scripts/effects/giant_log.gd").new()
