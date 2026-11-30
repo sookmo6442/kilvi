@@ -25,7 +25,9 @@ func fire() -> void:
 		var spread := (i - (n - 1) / 2.0) * 0.22
 		b.velocity = Vector2.from_angle(aim + spread) * GameData.TECH.fire.speed
 		b.damage = tech("fire", "damage") * player.might
-		b.blast_radius = tech("fire", "blast") * player.area * lv_size()
+		b.blast_radius = tech("fire", "blast") * player.area * lv_size() * player.ninja_area()
+		b.patch = level >= 4 # 4레벨: 터진 자리에 불길
+		b.split = level >= 8 # 8레벨: 세 갈래로 나뉘어 또 터진다
 		b.scale = Vector2.ONE * lv_size()
 		b.burn_time = GameData.TECH.fire.burn_time * player.duration
 		b.burn_dps = tech("fire", "burn_dps") * player.might

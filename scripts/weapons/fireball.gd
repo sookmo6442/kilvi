@@ -9,6 +9,9 @@ var blast_radius := 28.0
 var burn_time := 3.0
 var burn_dps := 4.0
 var life := 1.3
+var patch := false # 화둔 4레벨: 터진 자리에 불길(GroundField)이 남는다
+var split := false # 화둔 8레벨: 터지면 작은 불덩이 셋이 갈라져 나가 또 터진다
+const GroundField := preload("res://scripts/effects/ground_field.gd")
 var _t := 0.0
 var _done := false
 
@@ -60,6 +63,28 @@ func _explode() -> void:
 	fx.radius = blast_radius
 	get_parent().add_child(fx)
 	Wildfire.ignite(get_tree(), get_parent(), center, blast_radius, burn_time, burn_dps)
+	if patch:
+		var f: Node2D = GroundField.new()
+		f.kind = "fire"
+		f.position = center
+		f.radius = blast_radius * 0.9
+		f.life = GameData.FIRE_PATCH.time
+		f.dps = burn_dps * GameData.FIRE_PATCH.dps_mult
+		get_parent().add_child.call_deferred(f)
+	if split:
+		var base := velocity.angle()
+		for i in 3:
+			var b: Area2D = get_script().new()
+			b.position = center
+			b.velocity = Vector2.from_angle(base + TAU * i / 3.0 + 0.5) * velocity.length() * 0.9
+			b.damage = damage * 0.5
+			b.blast_radius = blast_radius * 0.7
+			b.burn_time = burn_time
+			b.burn_dps = burn_dps
+			b.life = 0.35
+			b.patch = patch
+			b.scale = scale * 0.7
+			get_parent().add_child.call_deferred(b)
 	queue_free()
 
 

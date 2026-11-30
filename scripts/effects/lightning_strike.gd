@@ -8,6 +8,9 @@ var radius := 16.0
 var _t := 0.0
 var _struck := false
 var _bolts: Array = [] # 그릴 번개 줄기: [from, to] (전역 좌표)
+var delay := 0.0 # 예고가 시작되기 전 기다리는 시간 (뇌둔 8레벨 번개 비)
+var field := false # 뇌둔 4레벨: 떨어진 자리에 전기장
+const GroundField := preload("res://scripts/effects/ground_field.gd")
 
 
 func _ready() -> void:
@@ -15,6 +18,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if delay > 0.0:
+		delay -= delta
+		visible = false
+		if target and is_instance_valid(target) and not target.dead:
+			global_position = target.global_position
+		return
+	visible = true
 	_t += delta
 	var warn: float = GameData.TECH.thunder.warn
 	if not _struck:
@@ -42,6 +52,15 @@ func _strike() -> void:
 				hit_wet.append(enemy)
 			enemy.take_damage(damage)
 	_chain(hit_wet)
+	if field:
+		var f: Node2D = GroundField.new()
+		f.kind = "spark"
+		f.position = center
+		f.radius = radius * 1.6
+		f.life = GameData.THUNDER_FIELD.time
+		f.tick = GameData.THUNDER_FIELD.tick
+		f.damage = damage * GameData.THUNDER_FIELD.dmg_mult
+		get_parent().add_child.call_deferred(f)
 
 
 ## 감전: 젖은 적에서 시작해 가까운 젖은 적으로 chain_max번까지 튄다.

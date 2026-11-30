@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.6"
+const VERSION := "0.25.7"
 const MAX_ENEMIES := 500
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
@@ -27,10 +27,11 @@ const WEAPONS := {
 	"clone": {"name": "분신 돌격", "school": "체술", "desc": "[대시 강화] 대시할 때 그림자 분신이 양옆에서 같이 돌진해, 도착한 자리에서 함께 벤다. 4·7레벨에 분신 +1.", "max_level": 8},
 	"counter": {"name": "받아치기", "school": "체술", "desc": "[방어] 맞는 순간 공격을 흘려 피해를 막고 주위를 한 바퀴 벤다. 벤 적에게 표식, 대시가 바로 찬다. 5레벨부터 주변 탄도 지운다.", "max_level": 8},
 	"flurry": {"name": "난무", "school": "체술", "desc": "[근접] 가까이 붙은 적을 자동으로 3연속 벤다. 마지막 타는 크게 한 바퀴. 멀면 나가지 않는다. 4레벨부터 5연속, 8레벨은 마지막 타에 충격파.", "max_level": 8},
-	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다.", "max_level": 8},
-	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다.", "max_level": 8},
-	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다.", "max_level": 8},
-	"thunder": {"name": "뇌둔", "school": "인술", "desc": "랜덤한 적에게 번개가 떨어진다. 젖은 적을 먼저 노리고, 주변 젖은 적에게도 튄다.", "max_level": 8},
+	"fire": {"name": "화둔", "school": "인술", "desc": "가장 가까운 적에게 불덩이를 쏜다. 맞으면 터지고 주변 적이 불탄다. 4레벨: 터진 자리에 불길이 남는다. 8레벨: 불덩이가 세 갈래로 나뉘어 또 터진다.", "max_level": 8},
+	"water": {"name": "수둔", "school": "인술", "desc": "적을 따라가는 물 유도탄. 맞으면 물이 튀어 주변 적까지 느려지고 젖는다. 4레벨: 물보라가 크게. 8레벨: 쏠 때마다 킬비 둘레로 파도가 퍼진다.", "max_level": 8},
+	"wood": {"name": "목둔", "school": "인술", "desc": "근처 적 밑에서 덩굴이 솟아 잠시 묶는다. 젖은 적에겐 크게 자라고, 화둔이 닿으면 불이 번진다. 4레벨: 덩굴이 세 곳에 줄지어 솟는다. 8레벨: 거대한 나무가 솟아 넓게 묶는다.", "max_level": 8},
+	"thunder": {"name": "뇌둔", "school": "인술", "desc": "랜덤한 적에게 번개가 떨어진다. 젖은 적을 먼저 노리고, 주변 젖은 적에게도 튄다. 4레벨: 떨어진 자리에 전기장. 8레벨: 번개가 비처럼 쏟아진다.", "max_level": 8},
+	"wind": {"name": "풍둔", "school": "인술", "desc": "바라보는 방향으로 회오리를 날린다. 천천히 나아가며 주변 적을 빨아들이고, 끝에서 터진다. 4레벨: 회오리 둘. 8레벨: 거대 회오리.", "max_level": 8},
 }
 
 ## 조합: 같이 들면 서로 강해지는 기술. 레벨업 카드에서 이미 든 짝이 있으면 "조합" 표시가 붙고 더 자주 나온다.
@@ -44,9 +45,10 @@ const COMBOS := {
 	"shuriken": ["bomb"],
 	"smoke": ["kunai"],
 	"water": ["thunder", "wood"],
-	"thunder": ["water"],
+	"thunder": ["water", "wind"],
+	"wind": ["fire", "thunder"],
 	"wood": ["water", "fire"],
-	"fire": ["wood"],
+	"fire": ["wood", "wind"],
 	"gale": ["burst", "clone", "flurry"],
 	"burst": ["gale", "clone", "counter"],
 	"clone": ["gale", "burst"],
@@ -59,6 +61,8 @@ const COMBO_LIST := [
 	{"name": "감전", "parts": "수둔+뇌둔", "pair": ["water", "thunder"], "desc": "젖은 적에게 번개가 연쇄"},
 	{"name": "성장", "parts": "수둔+목둔", "pair": ["water", "wood"], "desc": "젖은 적 밑 덩굴이 크게"},
 	{"name": "들불", "parts": "화둔+목둔", "pair": ["fire", "wood"], "desc": "덩굴을 타고 불이 번짐"},
+	{"name": "불회오리", "parts": "풍둔+화둔", "pair": ["wind", "fire"], "desc": "회오리에 빨려든 적이 불탐"},
+	{"name": "뇌운", "parts": "풍둔+뇌둔", "pair": ["wind", "thunder"], "desc": "회오리 안 적에게 번개"},
 	{"name": "베고 터뜨리기", "parts": "질풍+잔영", "pair": ["gale", "burst"], "desc": "벤 길 끝이 터짐"},
 	{"name": "함께 베기", "parts": "질풍+분신 돌격", "pair": ["gale", "clone"], "desc": "분신도 지나간 길을 벰"},
 	{"name": "세 곳 폭발", "parts": "잔영+분신 돌격", "pair": ["burst", "clone"], "desc": "분신 도착점도 터짐"},
@@ -99,6 +103,15 @@ const MOMENTUM_TIME := 2.0
 const PIERCE_PER_SECRET_LV := 3
 const PIERCE_MAX_BONUS := 4
 const SECRET_TECHS := ["kunai", "shuriken", "smoke", "bomb", "pierce"]
+
+## 인술 숙련: 인술 기술 레벨 합 NINJA_PER_LV마다 인술 범위(폭발·물보라·덩굴·번개·회오리) +NINJA_AREA_STEP (최대 +NINJA_AREA_MAX)
+const NINJA_PER_LV := 3
+const NINJA_AREA_STEP := 0.05
+const NINJA_AREA_MAX := 0.25
+const NINJA_TECHS := ["fire", "water", "wood", "thunder", "wind"]
+## 인술 4레벨 모양 변화 수치
+const FIRE_PATCH := {"time": 1.5, "dps_mult": 1.0} # 화둔 4: 불길 (불탐 피해 배율)
+const THUNDER_FIELD := {"time": 1.5, "dmg_mult": 0.25, "tick": 0.3} # 뇌둔 4: 전기장 (0.3초마다 번개 피해의 25%)
 
 ## 패시브: 갈래가 없다. 어느 빌드에나 쓰이는 능력치만 올린다. 카드에는 PASSIVE_TAG로 표시.
 ## 효과 수치는 PASSIVE_STATS[id] (1레벨당). 짝 패시브(진화 재료)는 EVOLUTIONS 참고.
@@ -146,6 +159,8 @@ const TECH := {
 	"fire": {"damage": 16.0, "damage_lv": 6.0, "blast": 28.0, "cooldown": 1.8, "cooldown_lv": -0.06, "speed": 210.0, "burn_time": 3.0, "burn_dps": 4.0, "burn_dps_lv": 1.5},
 	"water": {"damage": 7.0, "damage_lv": 3.0, "cooldown": 1.4, "cooldown_lv": -0.05, "speed": 170.0, "wet_time": 3.0, "slow_time": 1.5, "splash": 26.0},
 	"wood": {"damage": 8.0, "damage_lv": 3.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 18.0, "root_time": 1.5, "root_time_lv": 0.1, "patch_time": 3.0},
+	# 풍둔: 회오리. speed로 life초 나아가며 radius*pull 안 적을 끌어당기고, radius 안 적에게 tick초마다 피해. 끝에서 radius*1.5 폭발(damage*3)
+	"wind": {"damage": 5.0, "damage_lv": 2.0, "cooldown": 3.2, "cooldown_lv": -0.15, "speed": 70.0, "life": 2.4, "radius": 22.0, "pull": 2.4, "pull_force": 90.0, "tick": 0.25},
 	"thunder": {"damage": 22.0, "damage_lv": 8.0, "cooldown": 2.4, "cooldown_lv": -0.1, "radius": 16.0, "warn": 0.35, "chain_range": 80.0, "chain_max": 4, "chain_mult": 0.7},
 }
 

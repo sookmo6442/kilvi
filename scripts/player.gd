@@ -25,6 +25,7 @@ const WEAPON_SCRIPTS := {
 	"water": preload("res://scripts/weapons/water_jutsu.gd"),
 	"thunder": preload("res://scripts/weapons/thunder_jutsu.gd"),
 	"wood": preload("res://scripts/weapons/wood_jutsu.gd"),
+	"wind": preload("res://scripts/weapons/wind_jutsu.gd"),
 }
 
 const DASH_DISTANCE := 64.0
@@ -238,6 +239,14 @@ func hitstop(t: float = 0.03) -> void:
 ## 두 기술을 모두 들었으면 조합이 켜진다
 func has_combo(a: String, b: String) -> bool:
 	return weapon_level(a) > 0 and weapon_level(b) > 0
+
+
+## 인술 숙련: 인술 레벨 합에 따른 범위 배율
+func ninja_area() -> float:
+	var lv := 0
+	for id in GameData.NINJA_TECHS:
+		lv += weapon_level(id)
+	return 1.0 + minf(GameData.NINJA_AREA_MAX, (lv / GameData.NINJA_PER_LV) * GameData.NINJA_AREA_STEP)
 
 
 ## 비술 숙련: 비술 레벨 합에 따른 관통 보너스

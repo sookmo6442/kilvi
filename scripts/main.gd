@@ -304,6 +304,7 @@ func _status_rows() -> Dictionary:
 		["지속시간", _pct(p.duration)],
 		["투사체", "+%d" % p.extra_projectiles if p.extra_projectiles > 0 else "-"],
 		["비술 관통", "+%d" % p.secret_pierce() if p.secret_pierce() > 0 else "-"],
+		["인술 범위", _pct(p.ninja_area())],
 		["이동 속도", _pct(p.speed_mult)],
 		["획득 범위", _pct(p.pickup_mult)],
 		["대시 충전", str(p.max_dash_charges())],
