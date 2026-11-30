@@ -126,6 +126,17 @@ func _ready() -> void:
 	_cheat_label.modulate = Color(1.0, 0.45, 0.4, 0.9)
 	root.add_child(_cheat_label)
 
+	# 보스 1:1 결투 중 아래 가운데 안내 (패링 키)
+	_duel_label = Label.new()
+	_duel_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_duel_label.position = Vector2(-150, -30)
+	_duel_label.custom_minimum_size = Vector2(300, 0)
+	_duel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_duel_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+	_duel_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_duel_label.add_theme_constant_override("outline_size", 4)
+	root.add_child(_duel_label)
+
 	set_time(0.0)
 	set_kills(0)
 	set_xp(0, 1, 1)
@@ -185,6 +196,11 @@ func set_contract(text: String) -> void:
 
 
 var _cheat_label: Label
+var _duel_label: Label
+
+
+func set_duel_hint(text: String) -> void:
+	_duel_label.text = text
 
 ## 켜진 치트를 오른쪽 아래(버전 위)에 표시
 func set_cheat_text(text: String) -> void:

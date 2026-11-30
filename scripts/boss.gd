@@ -75,6 +75,10 @@ func _physics_process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 	queue_redraw()
+	for i in range(_claws.size() - 1, -1, -1):
+		_claws[i][0] -= delta
+		if _claws[i][0] <= 0.0:
+			_claws.remove_at(i)
 	if stagger_left > 0.0:
 		stagger_left -= delta
 		return
@@ -93,7 +97,12 @@ func _physics_process(delta: float) -> void:
 	_update_sweep(delta)
 	match boss_id:
 		"big_goblin": dir = _goblin(delta, dir)
-		"gumiho": _gumiho(delta, to_player)
+		"gumiho":
+			if duel:
+				_gumiho_duel(delta, to_player)
+				dir = Vector2.ZERO
+			else:
+				_gumiho(delta, to_player)
 		"great_crow": _crow(delta)
 		"moon_hunter": dir = _hunter(delta, to_player, dir)
 
@@ -114,7 +123,7 @@ func _physics_process(delta: float) -> void:
 	separation = Vector2.ZERO
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
 
-	if dist < radius + Player.HIT_RADIUS:
+	if dist < radius + Player.HIT_RADIUS and not duel:
 		player.take_damage(damage)
 	scale = Vector2(-1.0 if to_player.x < 0.0 else 1.0, 1.0 + sin(_t * 5.0) * 0.04)
 
@@ -247,6 +256,118 @@ func _hunter(delta: float, to_player: Vector2, dir: Vector2) -> Vector2:
 	return dir * (1.3 if p2 else 1.0)
 
 
+# --- 1:1 결투 (시험): 박자에 맞춰 오는 할퀴기 연격을 패링한다 ----------------
+# 쉬기 → 연격(킬비 앞에 붙어서 박자마다 할퀴기) → 쉬기 → ... 세 번째마다 여우불 고리(패링 안 됨, 대시로 피한다).
+# 할퀴기마다 킬비 둘레에 붉은 고리가 줄어들고, 고리가 킬비에 닿는 순간이 맞는 박자다.
+var duel := false
+var _duel_rest := 1.6
+var _duel_cycle := 0
+var _strikes: Array[float] = [] # 다음 할퀴기들까지 남은 시간
+var _late := [] # 막 닿은 할퀴기: [남은 유예, 각도]. 유예 안에 패링하면 막힌다
+var _claws := [] # 그리기: [남은 시간, 각도, 막힘?]
+var _tell := 0.0
+var _parry_posture := false
+
+
+func _gumiho_duel(delta: float, to_player: Vector2) -> void:
+	var P: Dictionary = GameData.PARRY
+	var dist := to_player.length()
+	var dir := to_player / maxf(dist, 0.01)
+	_tell = maxf(_tell - delta, 0.0)
+	_update_late(delta)
+	if not _strikes.is_empty():
+		# 연격 중: 킬비 바로 앞에 붙어 따라간다 (도망쳐도 못 떨친다. 막거나 대시로 피한다)
+		global_position = global_position.move_toward(player.global_position - dir * P.stand, P.follow * delta)
+		for i in _strikes.size():
+			_strikes[i] -= delta
+		while not _strikes.is_empty() and _strikes[0] <= 0.0:
+			_strikes.pop_front()
+			_strike()
+		if _strikes.is_empty():
+			_duel_rest = P.rest * (0.7 if phase2() else 1.0)
+		return
+	# 쉬는 동안: 거리를 두고 옆으로 맴돈다
+	global_position += (dir.orthogonal() * 35.0 + dir * clampf(dist - P.keep, -70.0, 70.0)) * delta
+	_duel_rest -= delta
+	if _duel_rest > 0.0:
+		return
+	_duel_cycle += 1
+	if _duel_cycle % 3 == 0:
+		_ring(14 if not phase2() else 20, 70.0, Color(1.0, 0.55, 0.2), 4.0, 60.0)
+		_duel_rest = 1.3
+	else:
+		var list: Array = GameData.GUMIHO_COMBOS_P2 if phase2() else GameData.GUMIHO_COMBOS
+		var acc := 0.0
+		for g in list[randi() % list.size()]:
+			acc += g
+			_strikes.append(acc)
+		_tell = 0.35
+		Sfx.play("tell")
+
+
+func _strike() -> void:
+	var to := player.global_position - global_position
+	var ang := to.angle()
+	if to.length() > GameData.PARRY.reach:
+		_claws.append([0.15, ang, false]) # 헛침
+	elif player.try_parry_hit():
+		_parried(ang)
+	else:
+		_late.append([GameData.PARRY.late, ang])
+
+
+## 닿은 뒤 짧은 유예: 그 안에 누르면 막고, 지나면 맞는다
+func _update_late(delta: float) -> void:
+	for i in range(_late.size() - 1, -1, -1):
+		var l: Array = _late[i]
+		if player.try_parry_hit():
+			_late.remove_at(i)
+			_parried(l[1])
+			continue
+		l[0] -= delta
+		if l[0] <= 0.0:
+			_late.remove_at(i)
+			_claws.append([0.15, l[1], false])
+			player.take_damage(damage * GameData.PARRY.strike_mult)
+
+
+func _parried(ang: float) -> void:
+	_claws.append([0.12, ang, true])
+	_knock = -Vector2.from_angle(ang) * 140.0
+	var main := get_tree().current_scene
+	if main and main.has_method("on_parry"):
+		main.on_parry(global_position.lerp(player.global_position, 0.55))
+	_parry_posture = true
+	for i in GameData.PARRY.posture:
+		add_mark()
+	_parry_posture = false
+
+
+func _draw_duel() -> void:
+	# 월드 좌표로 그린다 (좌우 뒤집힘·흔들림 무시)
+	draw_set_transform_matrix(get_global_transform().affine_inverse())
+	var P: Dictionary = GameData.PARRY
+	var pp := player.global_position
+	var any := false
+	for t in _strikes:
+		if t > P.ring:
+			break
+		any = true
+		var k: float = t / P.ring # 1 → 0
+		draw_arc(pp, lerpf(13.0, 60.0, k), 0.0, TAU, 32, Color(1.0, lerpf(0.9, 0.2, k), 0.2, 1.0 - k * 0.5), 2.0)
+	if any:
+		draw_arc(pp, 13.0, 0.0, TAU, 24, Color(1, 1, 1, 0.5), 1.0) # 맞는 자리
+	for c in _claws:
+		var dir := Vector2.from_angle(c[1])
+		var col := Color(1.0, 0.95, 0.7) if c[2] else Color(1.0, 0.25, 0.3)
+		var a := clampf(c[0] / 0.15, 0.0, 1.0)
+		for j in 3:
+			var side := dir.orthogonal() * (j - 1) * 6.0
+			var from := global_position + dir * 8.0 + side
+			draw_line(from, from + dir * (P.reach * (0.5 if c[2] else 0.9)), Color(col, a), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 # --- 탄막 도우미 ---------------------------------------------------------
 
 ## 보스 자리에서 사방으로 n발. accel이 있으면 느리게 출발해 빨라진다.
@@ -311,6 +432,8 @@ func take_damage(amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
 func add_mark() -> void:
 	if dead or stagger_left > 0.0:
 		return
+	if duel and not _parry_posture:
+		return # 결투 중 체간은 패링으로만 쌓인다
 	marks += 1
 	if marks >= mark_limit:
 		marks = 0
@@ -319,6 +442,9 @@ func add_mark() -> void:
 		_dash_left = 0.0
 		_spiral_left = 0.0
 		_sweep_left = 0.0
+		_strikes.clear()
+		_late.clear()
+		_duel_rest = 0.8
 		staggered.emit(self)
 
 
@@ -358,6 +484,11 @@ func _draw() -> void:
 			draw_arc(Vector2(0, -10), 8.0, PI * 0.9, PI * 2.1, 12, Color(0.12, 0.12, 0.18), 3.0)
 			draw_rect(Rect2(1, -12, 5, 2), Color(0.5, 0.7, 1.0))
 			draw_arc(Vector2(14, 0), 10.0, -1.2, 1.2, 10, Color(0.85, 0.87, 0.95), 2.0)
+	# 연격 시작 예고: 눈이 번쩍
+	if _tell > 0.0:
+		draw_circle(Vector2(5, -4), 3.0 + 8.0 * _tell, Color(1.0, 0.3, 0.2, _tell * 2.0))
+	if duel:
+		_draw_duel()
 	# 그로기 표시
 	if stagger_left > 0.0:
 		for i in 3:

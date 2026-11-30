@@ -117,7 +117,8 @@ func _physics_process(delta: float) -> void:
 		stealth_left = maxf(stealth_left - delta, 0.0)
 	else:
 		last_seen_position = global_position
-	if Input.is_action_just_pressed("skill"):
+	_update_parry(delta)
+	if Input.is_action_just_pressed("skill") and not (duel_mode and Player.parry_on_skill):
 		use_skill()
 
 	move_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -474,6 +475,52 @@ func _try_counter() -> bool:
 	if weapon_level("flurry") > 0:
 		weapons["flurry"].start_combo(true)
 	hitstop(0.06)
+	return true
+
+
+# --- 패링 (보스 1:1 결투에서만) -------------------------------------------
+## 설정: true면 결투 중 특수 스킬 키(Q)가 패링이 된다. false면 따로 패링 키(F / 마우스 오른쪽).
+static var parry_on_skill := false
+var duel_mode := false
+var duel_target: Node2D = null # 패링 자세를 이쪽으로 향한다
+var parry_age := 99.0 # 패링 버튼을 누른 지 몇 초 지났나
+var _parry_lock := 0.0
+
+
+func parry_action() -> String:
+	return "skill" if Player.parry_on_skill else "parry"
+
+
+func _update_parry(delta: float) -> void:
+	parry_age += delta
+	_parry_lock = maxf(_parry_lock - delta, 0.0)
+	if not duel_mode or not Input.is_action_just_pressed(parry_action()) or _parry_lock > 0.0:
+		return
+	var P: Dictionary = GameData.PARRY
+	parry_age = 0.0
+	_parry_lock = P.window + P.lockout
+	# 누른 게 보이도록: 보스 쪽으로 짧은 칼 막기 자세
+	if world:
+		var dir := facing
+		if duel_target and is_instance_valid(duel_target):
+			dir = (duel_target.global_position - global_position).normalized()
+		var fx: Node2D = SlashArc.new()
+		fx.position = position
+		fx.radius = 18.0
+		fx.start_angle = dir.angle() - 0.9
+		fx.sweep = 1.8
+		fx.duration = 0.06
+		fx.color = Color(0.75, 0.9, 1.0)
+		world.add_child(fx)
+
+
+## 보스 공격이 닿는 순간 부른다. 패링 자세였으면 막고 true (그 입력은 써 버린다).
+func try_parry_hit() -> bool:
+	if is_dead or parry_age > GameData.PARRY.window:
+		return false
+	parry_age = 99.0
+	_parry_lock = 0.0 # 막았으면 다음 박자를 바로 누를 수 있다
+	_invuln = maxf(_invuln, 0.05)
 	return true
 
 

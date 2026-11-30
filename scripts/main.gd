@@ -38,6 +38,9 @@ var _boss: Boss = null
 var _finished := false
 var missions: Node
 var _last_hitstop := -1.0
+var _cam: Camera2D
+## 보스 1:1 결투 중 (잡몹·시계·임무가 멈춘다)
+var _duel := false
 
 
 func _ready() -> void:
@@ -65,6 +68,7 @@ func _ready() -> void:
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 10.0
 	player.add_child(cam)
+	_cam = cam
 
 	post_fx = PostFxScript.new()
 	add_child(post_fx)
@@ -107,12 +111,16 @@ func _open_skill_select() -> void:
 func _process(delta: float) -> void:
 	if _finished or player.is_dead:
 		return
-	time += delta
-	hud.set_time(time)
 	hud.set_skill(player.skill_cooldown_left, player.skill_cooldown())
-	_update_spawns(delta)
-	_update_bosses()
-	missions.update(delta)
+	_update_duel_camera(delta)
+	if _duel:
+		_update_bosses() # 결투 중에는 시계·스폰·임무가 멈춘다
+	else:
+		time += delta
+		hud.set_time(time)
+		_update_spawns(delta)
+		_update_bosses()
+		missions.update(delta)
 	if Enemy.frozen_left > 0.0:
 		Enemy.frozen_left = maxf(Enemy.frozen_left - delta, 0.0)
 		hud.set_tint(Color(0.35, 0.55, 1.0, 0.18 * minf(Enemy.frozen_left, 1.0)))
@@ -250,6 +258,13 @@ func _cheat_key(key: int) -> bool:
 				hud.flash_message("치트: 특수 스킬이 이미 최대")
 			else:
 				_upgrade_skill()
+		KEY_F7:
+			if _boss != null:
+				hud.flash_message("치트: 이미 보스가 있다")
+			else:
+				for d in GameData.BOSSES:
+					if d.id == "gumiho":
+						_spawn_boss(d)
 		KEY_F6:
 			for e in get_tree().get_nodes_in_group("enemies"):
 				if not (e is Boss) and not e.dead:
@@ -272,6 +287,8 @@ func _open_settings() -> void:
 	menu.open("설정", "화면 모드  (F11로도 전환)", [
 		["mode_window", ("● " if not full else "○ ") + "창 모드"],
 		["mode_full", ("● " if full else "○ ") + "전체 화면"],
+		["parry_key", ("● " if not Player.parry_on_skill else "○ ") + "보스전 패링: 따로 (F / 마우스 오른쪽)"],
+		["parry_skill", ("● " if Player.parry_on_skill else "○ ") + "보스전 패링: 특수 스킬 키 (Q)"],
 		["back", "뒤로"]])
 
 
@@ -451,9 +468,14 @@ func _update_bosses() -> void:
 	if time < d.time:
 		return
 	_boss_index += 1
+	_spawn_boss(d)
+
+
+func _spawn_boss(d: Dictionary) -> void:
 	var b: Boss = BossScript.new()
 	b.setup_boss(d, player, 1.0 + time / 600.0)
-	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * 360.0
+	var duel: bool = GameData.DUEL_BOSSES.has(d.id)
+	b.position = player.global_position + Vector2.from_angle(randf() * TAU) * (160.0 if duel else 360.0)
 	b.killed.connect(_on_enemy_killed)
 	b.staggered.connect(_on_boss_staggered)
 	world.add_child(b)
@@ -461,9 +483,60 @@ func _update_bosses() -> void:
 	hud.flash_message("%s 출현!" % d.name)
 	Sfx.play("boss")
 	post_fx.execution_flash(0.6)
+	if duel:
+		_start_duel(b)
+
+
+# --- 보스 1:1 결투 (시험) --------------------------------------------------
+
+func _start_duel(b: Boss) -> void:
+	_duel = true
+	b.duel = true
+	player.duel_mode = true
+	player.duel_target = b
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e != b and not e.is_boss:
+			e.set_duel_frozen(true)
+	for bullet in get_tree().get_nodes_in_group("enemy_bullets"):
+		bullet.queue_free()
+	var key := "Q" if Player.parry_on_skill else "F / 마우스 오른쪽"
+	hud.flash_message("%s와 1:1 결투!\n%s: 패링" % [b.boss_name, key])
+	hud.set_duel_hint("패링 [%s]   고리가 킬비에 닿을 때!" % key)
+	hud.set_tint(Color(0.05, 0.0, 0.1, 0.25))
+
+
+func _end_duel() -> void:
+	_duel = false
+	player.duel_mode = false
+	player.duel_target = null
+	for e in get_tree().get_nodes_in_group("duel_frozen"):
+		e.set_duel_frozen(false)
+	hud.set_duel_hint("")
+	hud.set_tint(Color(0, 0, 0, 0))
+
+
+## 결투 중 카메라를 킬비와 보스 사이로 조금 당긴다
+func _update_duel_camera(delta: float) -> void:
+	var want := Vector2.ZERO
+	if _duel and _boss != null and is_instance_valid(_boss):
+		want = ((_boss.global_position - player.global_position) * 0.4).limit_length(110.0)
+	_cam.offset = _cam.offset.lerp(want, minf(1.0, delta * 4.0))
+
+
+## 보스가 패링당했을 때 (boss.gd가 부른다): 팅 + 불꽃 + 짧은 멈칫
+func on_parry(pos: Vector2) -> void:
+	Sfx.play("parry")
+	var fx: Node2D = preload("res://scripts/effects/parry_spark.gd").new()
+	fx.position = pos
+	world.add_child(fx)
+	_hitstop(0.04)
 
 
 func _on_boss_staggered(b: Boss) -> void:
+	if b.duel:
+		# 체간이 무너지면 인살: 큰 한 방 (그로기 중이라 2배)
+		b.take_damage(b.max_hp * GameData.PARRY.deathblow)
+		hud.flash_screen(Color(1.0, 0.2, 0.15, 0.3))
 	hud.flash_message("그로기!")
 	var slash: Node2D = SlashScript.new()
 	slash.position = b.global_position
@@ -476,6 +549,8 @@ func _on_boss_staggered(b: Boss) -> void:
 func _on_boss_killed(b: Boss) -> void:
 	_boss = null
 	hud.hide_boss()
+	if _duel:
+		_end_duel()
 	post_fx.execution_flash(1.0)
 	_hitstop(0.2)
 	if b.is_final:
@@ -800,6 +875,12 @@ func _on_menu_button(id: String) -> void:
 			if (id == "mode_full") != _is_fullscreen():
 				_toggle_fullscreen()
 			_open_settings()
+		"parry_key", "parry_skill":
+			Player.parry_on_skill = id == "parry_skill"
+			if _duel:
+				var key := "Q" if Player.parry_on_skill else "F / 마우스 오른쪽"
+				hud.set_duel_hint("패링 [%s]   고리가 킬비에 닿을 때!" % key)
+			_open_settings()
 		"restart":
 			get_tree().paused = false
 			Engine.time_scale = 1.0
@@ -821,6 +902,7 @@ func _setup_input() -> void:
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE, KEY_SHIFT],
 		"skill": [KEY_Q, KEY_E],
+		"parry": [KEY_F, KEY_K],
 		"pause": [KEY_ESCAPE, KEY_P],
 	}
 	for action in keys:
@@ -843,7 +925,10 @@ func _setup_input() -> void:
 	var f11 := InputEventKey.new()
 	f11.physical_keycode = KEY_F11
 	InputMap.action_add_event("fullscreen", f11)
-	var buttons := {"dash": JOY_BUTTON_A, "skill": JOY_BUTTON_Y, "pause": JOY_BUTTON_START}
+	var rmb := InputEventMouseButton.new()
+	rmb.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("parry", rmb)
+	var buttons := {"dash": JOY_BUTTON_A, "skill": JOY_BUTTON_Y, "pause": JOY_BUTTON_START, "parry": JOY_BUTTON_RIGHT_SHOULDER}
 	for action in buttons:
 		var ev := InputEventJoypadButton.new()
 		ev.button_index = buttons[action]

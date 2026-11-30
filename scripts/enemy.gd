@@ -92,8 +92,28 @@ func _ready() -> void:
 	add_to_group("enemies")
 
 
+## 보스 1:1 결투 중에는 잡몹이 멈춘다: 무기가 노리지 않게 적 무리에서 빼고, 흐리게 그린다.
+var duel_frozen := false
+
+
+func set_duel_frozen(on: bool) -> void:
+	if dead or on == duel_frozen:
+		return
+	duel_frozen = on
+	if on:
+		remove_from_group("enemies")
+		add_to_group("duel_frozen")
+		collision_layer = 0
+		modulate = Color(0.45, 0.45, 0.6, 0.55)
+	else:
+		remove_from_group("duel_frozen")
+		add_to_group("enemies")
+		collision_layer = 2
+		modulate = Color.WHITE
+
+
 func _physics_process(delta: float) -> void:
-	if dead or player == null:
+	if dead or player == null or duel_frozen:
 		return
 	if Enemy.frozen_left > 0.0:
 		modulate = Color(0.6, 0.8, 1.4)

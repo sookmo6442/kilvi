@@ -108,6 +108,26 @@ def hurt():
     return (square(f, x, 0.5) * 0.6 + noise(x) * 0.4) * env(x, 0.002)
 
 
+def sine(freq, x):
+    return np.sin(2 * np.pi * np.cumsum(np.broadcast_to(freq, x.shape) / RATE))
+
+
+def parry():
+    # 패링 "팅": 높은 쇳소리(배음이 어긋난 사인파들이 길게 울림) + 맨 앞 짧은 딱 소리
+    x = t(0.45)
+    ring = sine(2350, x) * 1.0 + sine(3720, x) * 0.5 + sine(5480, x) * 0.3 + sine(1580, x) * 0.35
+    ring *= np.exp(-x * 9.0)
+    click = noise(x) * np.exp(-x * 300.0) * 0.8
+    return ring + click
+
+
+def tell():
+    # 공격 예고 박자: 짧고 낮은 "똑"
+    x = t(0.06)
+    f = np.linspace(520, 380, len(x))
+    return tri(f, x) * env(x, 0.002)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("kill", kill(), 0.35)
@@ -116,4 +136,6 @@ if __name__ == "__main__":
     save("boss", boss(), 0.6)
     save("warn", warn(), 0.3)
     save("hurt", hurt(), 0.45)
+    save("parry", parry(), 0.55)
+    save("tell", tell(), 0.35)
     print("ok:", sorted(os.listdir(OUT)))
