@@ -226,6 +226,7 @@ func momentum_mult() -> float:
 ## 체술 타격 한 번: 기세 배율을 곱해 때리고 기세를 쌓는다
 func body_hit(enemy: Enemy, dmg: float, knock: Vector2 = Vector2.ZERO) -> void:
 	enemy.take_damage(dmg * momentum_mult(), knock)
+	Juice.hitstop(GameData.JUICE.melee_stop, GameData.JUICE.melee_gap)
 	momentum = mini(momentum + 1, GameData.MOMENTUM_MAX)
 	_momentum_left = GameData.MOMENTUM_TIME
 
@@ -710,6 +711,7 @@ func take_damage(amount: float) -> void:
 		return
 	hp = maxf(hp - amount * damage_taken_mult, 0.0)
 	Sfx.play("hurt")
+	Juice.player_hurt(Vector2.from_angle(randf() * TAU))
 	_invuln = INVULN_TIME
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0.0:

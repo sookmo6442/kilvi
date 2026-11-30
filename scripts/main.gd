@@ -37,7 +37,6 @@ var _boss_index := 0
 var _boss: Boss = null
 var _finished := false
 var missions: Node
-var _last_hitstop := -1.0
 var _cam: Camera2D
 ## 보스 1:1 결투 중 (잡몹·시계·임무가 멈춘다)
 var _duel := false
@@ -75,6 +74,11 @@ func _ready() -> void:
 	hud = HudScript.new()
 	add_child(hud)
 	add_child(Sfx.new())
+	var juice := Juice.new()
+	juice.cam = _cam
+	juice.player = player
+	juice.hud = hud
+	add_child(juice)
 	missions = MissionsScript.new()
 	missions.main = self
 	add_child(missions)
@@ -289,6 +293,7 @@ func _open_settings() -> void:
 		["mode_full", ("● " if full else "○ ") + "전체 화면"],
 		["parry_key", ("● " if not Player.parry_on_skill else "○ ") + "보스전 패링: 따로 (F / 마우스 오른쪽)"],
 		["parry_skill", ("● " if Player.parry_on_skill else "○ ") + "보스전 패링: 특수 스킬 키 (Q)"],
+		["shake_toggle", ("● " if Juice.shake_on else "○ ") + "화면 흔들림"],
 		["back", "뒤로"]])
 
 
@@ -520,7 +525,7 @@ func _update_duel_camera(delta: float) -> void:
 	var want := Vector2.ZERO
 	if _duel and _boss != null and is_instance_valid(_boss):
 		want = ((_boss.global_position - player.global_position) * 0.4).limit_length(110.0)
-	_cam.offset = _cam.offset.lerp(want, minf(1.0, delta * 4.0))
+	Juice._inst.base_offset = Juice._inst.base_offset.lerp(want, minf(1.0, delta * 4.0))
 
 
 ## 보스가 패링당했을 때 (boss.gd가 부른다): 팅 + 불꽃 + 짧은 멈칫
@@ -649,10 +654,7 @@ func _upgrade_skill() -> void:
 
 
 func _slowmo(scale: float, real_seconds: float) -> void:
-	Engine.time_scale = scale
-	await get_tree().create_timer(real_seconds, true, false, true).timeout
-	if Engine.time_scale == scale:
-		Engine.time_scale = 1.0
+	Juice.slowmo(scale, real_seconds)
 
 
 func _on_weapon_evolved(id: String) -> void:
@@ -661,18 +663,14 @@ func _on_weapon_evolved(id: String) -> void:
 	_hitstop(0.15)
 
 
+## 짧은 멈칫 (타격감). 실제 처리는 juice.gd.
 func _hitstop(duration: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _last_hitstop < 0.25:
-		return
-	_last_hitstop = now
-	Engine.time_scale = 0.05
-	await get_tree().create_timer(duration, true, false, true).timeout
-	Engine.time_scale = 1.0
+	Juice.hitstop(duration)
 
 
 func _on_enemy_killed(e: Enemy) -> void:
 	Sfx.play("kill")
+	Juice.enemy_killed(e)
 	player.on_enemy_killed_at(e.global_position) # 체술 숙련
 	if e.is_boss:
 		_on_boss_killed(e as Boss)
@@ -856,7 +854,7 @@ func _finish(won: bool) -> void:
 	if _finished:
 		return
 	_finished = true
-	Engine.time_scale = 1.0
+	Juice.clear()
 	level_up_ui.visible = false
 	var body := "생존 시간 %02d:%02d\n레벨 %d · 처치 %d" % [int(time) / 60, int(time) % 60, player.level, kills]
 	menu.open("살아남았다!" if won else "쓰러졌다...", body, [["restart", "다시 하기"], ["quit", "게임 종료"]])
@@ -881,9 +879,14 @@ func _on_menu_button(id: String) -> void:
 				var key := "Q" if Player.parry_on_skill else "F / 마우스 오른쪽"
 				hud.set_duel_hint("패링 [%s]   고리가 킬비에 닿을 때!" % key)
 			_open_settings()
+		"shake_toggle":
+			Juice.shake_on = not Juice.shake_on
+			if Juice.shake_on:
+				Juice.shake(0.3)
+			_open_settings()
 		"restart":
 			get_tree().paused = false
-			Engine.time_scale = 1.0
+			Juice.clear()
 			get_tree().reload_current_scene()
 		"quit":
 			get_tree().quit()

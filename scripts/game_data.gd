@@ -5,8 +5,31 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.25.9"
+const VERSION := "0.25.10"
 const MAX_ENEMIES := 500
+
+## 타격감 (scripts/juice.gd). 흔들림 세기는 0~1.
+const JUICE := {
+	"hitstop_scale": 0.03,   # 멈칫 중 게임 속도
+	"hitstop_shake": 4.0,    # 멈칫 길이(초) × 이 값 = 같이 오는 흔들림
+	"shake_max": 9.0,        # 흔들림 1일 때 최대 픽셀
+	"shake_decay": 2.6,      # 흔들림이 1초에 줄어드는 양
+	"flash_time": 0.09,      # 맞은 적이 하얗게 번쩍이는 시간
+	"squash": 0.35,          # 맞은 적이 찌그러지는 정도
+	"knock_mult": 1.25,      # 모든 넉백 배율
+	"knock_friction": 750.0, # 넉백이 1초에 줄어드는 속도(낮을수록 멀리 밀린다)
+	"strong_knock": 150.0,   # 이보다 센 넉백은 큰 불티
+	"crit_shake": 0.14,
+	"boss_hit_shake": 0.08,
+	"big_kill_stop": 0.05,   # 큰 적(엘리트·거북·표적) 처치 멈칫
+	"big_kill_shake": 0.28,
+	"melee_stop": 0.022,     # 체술로 벨 때 짧은 멈칫
+	"melee_gap": 0.16,       # 체술 멈칫 최소 간격
+	"hurt_stop": 0.07,       # 킬비가 맞을 때 멈칫
+	"hurt_shake": 0.55,
+	"max_sparks": 28,        # 화면에 동시에 뜨는 불티 수
+	"max_bursts": 22,        # 화면에 동시에 뜨는 처치 터짐 수
+}
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
 ## 지금은 레벨업 카드에 갈래를 표시만 한다. 숙련도·마스터는 다음 단계.

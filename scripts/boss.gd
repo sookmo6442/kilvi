@@ -121,11 +121,12 @@ func _physics_process(delta: float) -> void:
 		spd = 0.0 # 분신술 기절(보스는 짧게)
 	position += dir * spd * delta + _knock * delta + separation * 0.2 * delta
 	separation = Vector2.ZERO
-	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+	_knock = _knock.move_toward(Vector2.ZERO, GameData.JUICE.knock_friction * delta)
 
 	if dist < radius + Player.HIT_RADIUS and not duel:
 		player.take_damage(damage)
-	scale = Vector2(-1.0 if to_player.x < 0.0 else 1.0, 1.0 + sin(_t * 5.0) * 0.04)
+	scale = Vector2(-1.0 if to_player.x < 0.0 else 1.0, 1.0 + sin(_t * 5.0) * 0.04) * punch_scale()
+	_punch = maxf(_punch - delta * 9.0, 0.0)
 
 
 # --- 패턴 ---------------------------------------------------------------
