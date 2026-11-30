@@ -10,6 +10,10 @@ var _life := LIFE
 
 func _ready() -> void:
 	z_index = 3
+	# 큰 폭발만 쾅 (작은 불길까지 흔들면 정신없다)
+	if radius >= 24.0:
+		Juice.shake(clampf(radius / 160.0, 0.1, 0.4))
+		Sfx.play("boom")
 
 
 func _process(delta: float) -> void:

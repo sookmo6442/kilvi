@@ -9,6 +9,7 @@ import numpy as np
 RATE = 22050
 OUT = os.path.join(os.path.dirname(__file__), "..", "audio", "sfx")
 rng = np.random.default_rng(7)
+rng2 = np.random.default_rng(11)
 
 
 def t(sec):
@@ -108,12 +109,83 @@ def hurt():
     return (square(f, x, 0.5) * 0.6 + noise(x) * 0.4) * env(x, 0.002)
 
 
+def sine(freq, x):
+    return np.sin(2 * np.pi * np.cumsum(np.broadcast_to(freq, x.shape) / RATE))
+
+
+def parry():
+    # 패링 "팅": 높은 쇳소리(배음이 어긋난 사인파들이 길게 울림) + 맨 앞 짧은 딱 소리
+    x = t(0.45)
+    ring = sine(2350, x) * 1.0 + sine(3720, x) * 0.5 + sine(5480, x) * 0.3 + sine(1580, x) * 0.35
+    ring *= np.exp(-x * 9.0)
+    click = noise(x) * np.exp(-x * 300.0) * 0.8
+    return ring + click
+
+
+def tell():
+    # 공격 예고 박자: 짧고 낮은 "똑"
+    x = t(0.06)
+    f = np.linspace(520, 380, len(x))
+    return tri(f, x) * env(x, 0.002)
+
+
+def lowpass(sig, k):
+    return np.convolve(sig, np.ones(k) / k, mode="same")
+
+
+def hit():
+    # 적이 맞음 "퍽": 맨 앞 딱 소리 + 낮게 떨어지는 쿵 + 짧은 잡음
+    x = t(0.09)
+    thump = sine(np.linspace(220, 70, len(x)), x) * np.exp(-x * 35.0)
+    crack = noise(x) * np.exp(-x * 160.0)
+    body = lowpass(noise(x), 4) * np.exp(-x * 60.0) * 0.5
+    return thump * 1.0 + crack * 0.7 + body
+
+
+def crit():
+    # 치명타 "깡": 퍽 + 높은 쇳소리 울림
+    x = t(0.22)
+    h = np.zeros(len(x))
+    hh = hit()
+    h[:len(hh)] = hh
+    ring = (sine(1850, x) + sine(2780, x) * 0.5) * np.exp(-x * 18.0) * 0.45
+    return h + ring
+
+
+def boom():
+    # 폭발 "쿵": 아주 낮은 쿵 + 걸러진 잡음이 길게 꺼진다
+    x = t(0.4)
+    thump = sine(np.linspace(110, 35, len(x)), x) * np.exp(-x * 9.0)
+    rumble = lowpass(noise(x), 10) * np.exp(-x * 7.0) * 1.2
+    crack = noise(x) * np.exp(-x * 80.0) * 0.5
+    return thump + rumble + crack
+
+
+def kill2():
+    # 적 처치: 예전 "틱"에 낮은 "퐁" 터짐을 겹쳐 더 단단하게
+    x = t(0.11)
+    f = np.linspace(900, 300, len(x))
+    # 다른 소리가 그대로 나오게 기존 잡음 순서(rng)는 건드리지 않고 따로 뽑는다
+    n = rng2.uniform(-1, 1, x.shape)
+    tick = (square(f, x, 0.25) * 0.5 + n * 0.25) * env(x, 0.002)
+    pop = sine(np.linspace(320, 90, len(x)), x) * np.exp(-x * 30.0)
+    return tick + pop * 0.9
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    save("kill", kill(), 0.35)
+    kill()  # 예전 처치음: 잡음 순서를 맞추려고 만들기만 한다
+
     save("levelup", levelup(), 0.45)
     save("dash", dash(), 0.4)
     save("boss", boss(), 0.6)
     save("warn", warn(), 0.3)
     save("hurt", hurt(), 0.45)
+    save("parry", parry(), 0.55)
+    save("tell", tell(), 0.35)
+    # 타격감 (0.25.10)
+    save("kill", kill2(), 0.4)
+    save("hit", hit(), 0.5)
+    save("crit", crit(), 0.5)
+    save("boom", boom(), 0.6)
     print("ok:", sorted(os.listdir(OUT)))

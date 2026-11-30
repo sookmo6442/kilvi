@@ -40,6 +40,9 @@ var separation := Vector2.ZERO
 var _knock := Vector2.ZERO
 var _flash := 0.0
 var _crit := 0.0 # 치명타를 맞으면 잠깐 노랗게 번쩍
+var _punch := 0.0 # 맞으면 1이 되어 몸이 찌그러졌다 돌아온다
+## 마지막으로 맞은 방향 (쓰러질 때 조각이 이쪽으로 튄다)
+var last_hit_dir := Vector2.ZERO
 var _t := 0.0
 var _charge_timer := 0.0
 var _charge_dir := Vector2.ZERO
@@ -92,8 +95,28 @@ func _ready() -> void:
 	add_to_group("enemies")
 
 
+## 보스 1:1 결투 중에는 잡몹이 멈춘다: 무기가 노리지 않게 적 무리에서 빼고, 흐리게 그린다.
+var duel_frozen := false
+
+
+func set_duel_frozen(on: bool) -> void:
+	if dead or on == duel_frozen:
+		return
+	duel_frozen = on
+	if on:
+		remove_from_group("enemies")
+		add_to_group("duel_frozen")
+		collision_layer = 0
+		modulate = Color(0.45, 0.45, 0.6, 0.55)
+	else:
+		remove_from_group("duel_frozen")
+		add_to_group("enemies")
+		collision_layer = 2
+		modulate = Color.WHITE
+
+
 func _physics_process(delta: float) -> void:
-	if dead or player == null:
+	if dead or player == null or duel_frozen:
 		return
 	if Enemy.frozen_left > 0.0:
 		modulate = Color(0.6, 0.8, 1.4)
@@ -183,7 +206,7 @@ func _physics_process(delta: float) -> void:
 		_rush_left = 0.0
 	position += dir * spd * delta + _knock * delta + separation * delta
 	separation = Vector2.ZERO
-	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+	_knock = _knock.move_toward(Vector2.ZERO, GameData.JUICE.knock_friction * delta)
 
 	if dist < radius * size_mult + Player.HIT_RADIUS:
 		player.take_damage(damage)
@@ -198,7 +221,16 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 	# 좌우 방향 + 살랑임
 	var flip := -1.0 if to_player.x < 0.0 else 1.0
-	scale = Vector2(flip, 1.0 + sin(_t * 8.0) * 0.06) * size_mult
+	scale = Vector2(flip, 1.0 + sin(_t * 8.0) * 0.06) * size_mult * punch_scale()
+	_punch = maxf(_punch - delta * 9.0, 0.0)
+
+
+## 맞은 직후 몸이 옆으로 퍼지고 납작해졌다가 돌아온다
+func punch_scale() -> Vector2:
+	if _punch <= 0.0:
+		return Vector2.ONE
+	var s: float = GameData.JUICE.squash * _punch * _punch
+	return Vector2(1.0 + s, 1.0 - s * 0.8)
 
 
 # --- 상태 이상 (인술) ---------------------------------------------------
@@ -264,13 +296,22 @@ func _process(delta: float) -> void:
 func take_damage(amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead:
 		return
+	var crit := false
 	if crit_chance > 0.0 and amount < hp and randf() < crit_chance:
 		amount *= 2.0
 		_crit = 0.15
+		crit = true
 	hp -= amount
-	_knock += knockback * (1.0 - knock_resist)
-	_flash = 0.08
+	_knock += knockback * (1.0 - knock_resist) * GameData.JUICE.knock_mult
+	if knockback != Vector2.ZERO:
+		last_hit_dir = knockback.normalized()
+		_punch = 1.0
+	elif amount > 0.0 and _punch < 0.5:
+		_punch = 0.5
+	_flash = GameData.JUICE.flash_time
 	queue_redraw()
+	if amount > 0.0:
+		Juice.enemy_hit(self, amount, knockback, crit)
 	if hp <= 0.0:
 		dead = true
 		killed.emit(self)
