@@ -14,6 +14,7 @@ static var shake_on := true
 ## 지금 화면에 떠 있는 불티·터짐 수 (효과가 스스로 줄인다)
 static var sparks_alive := 0
 static var bursts_alive := 0
+static var splats_alive := 0
 
 static var _inst: Juice = null
 
@@ -37,6 +38,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # 멈칫 중에도 실제 시간으로 흔든다
 	sparks_alive = 0
 	bursts_alive = 0
+	splats_alive = 0
 	_seed = randf() * 100.0
 
 
@@ -152,6 +154,7 @@ static func enemy_hit(e: Enemy, amount: float, knock: Vector2, crit: bool) -> vo
 	fx.big = strong
 	fx.crit = crit
 	fx.size = clampf(e.radius * e.size_mult / 7.0, 0.8, 2.5)
+	fx.ink = e.color
 	e.get_parent().add_child(fx)
 
 
@@ -182,5 +185,9 @@ static func player_hurt(from_dir: Vector2) -> void:
 	hitstop(j.hurt_stop, 0.0)
 	shake(j.hurt_shake)
 	kick(from_dir * 6.0)
+	if _inst.player != null:
+		var fx: Node2D = preload("res://scripts/effects/hurt_burst.gd").new()
+		fx.position = _inst.player.global_position
+		_inst.player.get_parent().add_child.call_deferred(fx)
 	if _inst.hud != null and _inst.hud.has_method("flash_screen"):
 		_inst.hud.flash_screen(Color(0.9, 0.05, 0.05, 0.32))

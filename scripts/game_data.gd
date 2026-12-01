@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.26.8"
+const VERSION := "0.26.9"
 const MAX_ENEMIES := 500
 
 ## 타격감 (scripts/juice.gd). 흔들림 세기는 0~1.
@@ -25,10 +25,11 @@ const JUICE := {
 	"big_kill_shake": 0.28,
 	"melee_stop": 0.022,     # 체술로 벨 때 짧은 멈칫
 	"melee_gap": 0.16,       # 체술 멈칫 최소 간격
-	"hurt_stop": 0.07,       # 킬비가 맞을 때 멈칫
+	"hurt_stop": 0.1,        # 킬비가 맞을 때 멈칫
 	"hurt_shake": 0.55,
-	"max_sparks": 28,        # 화면에 동시에 뜨는 불티 수
+	"max_sparks": 22,        # 화면에 동시에 뜨는 불티 수
 	"max_bursts": 22,        # 화면에 동시에 뜨는 처치 터짐 수
+	"max_splats": 30,        # 바닥에 동시에 남는 잉크 얼룩 수
 }
 
 ## 갈래: 체술(쿠나이를 쥐고 베기), 비술(닌자 도구), 인술(속성 술법).
