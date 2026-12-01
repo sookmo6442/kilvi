@@ -11,6 +11,8 @@ var burn_dps := 4.0
 var life := 1.3
 var patch := false # 화둔 4레벨: 터진 자리에 불길(GroundField)이 남는다
 var split := false # 화둔 8레벨: 터지면 작은 불덩이 셋이 갈라져 나가 또 터진다
+var ignore: Enemy = null # 갈라진 불덩이는 방금 맞은 적에게 닿아도 터지지 않는다 (바로 그 적에게 세 번 더 터지던 문제)
+var _hit: Enemy = null
 const GroundField := preload("res://scripts/effects/ground_field.gd")
 var _t := 0.0
 var _done := false
@@ -40,7 +42,8 @@ func _physics_process(delta: float) -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	var enemy := area as Enemy
-	if enemy and not enemy.dead:
+	if enemy and not enemy.dead and enemy != ignore:
+		_hit = enemy
 		_explode()
 
 
@@ -52,6 +55,8 @@ func _explode() -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var enemy := e as Enemy
 		if enemy == null or enemy.dead:
+			continue
+		if enemy == ignore:
 			continue
 		var to := enemy.global_position - center
 		if to.length() <= blast_radius + enemy.radius:
@@ -84,6 +89,7 @@ func _explode() -> void:
 			b.life = 0.35
 			b.patch = patch
 			b.scale = scale * 0.7
+			b.ignore = _hit if _hit != null and is_instance_valid(_hit) else ignore
 			get_parent().add_child.call_deferred(b)
 	queue_free()
 
