@@ -14,6 +14,7 @@ func _ready() -> void:
 	var v := KilviVisual.new()
 	v.scale = visual_scale
 	v.rotation = visual_rotation
+	v.running = true
 	v.set_process(false)
 	add_child(v)
 	modulate = Color(0.45, 0.55, 1.0, 0.55)

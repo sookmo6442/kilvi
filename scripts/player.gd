@@ -542,6 +542,7 @@ func skill_cooldown() -> float:
 func use_skill() -> void:
 	if is_dead or skill_id == "" or skill_cooldown_left > 0.0:
 		return
+	_visual.play_special()
 	if skill_id == "stealth":
 		skill_cooldown_left = skill_cooldown()
 		last_seen_position = global_position
@@ -714,6 +715,7 @@ func take_damage(amount: float) -> void:
 	Juice.player_hurt(Vector2.from_angle(randf() * TAU))
 	_invuln = INVULN_TIME
 	hp_changed.emit(hp, max_hp)
+	_visual.play_hurt()
 	if hp <= 0.0:
 		is_dead = true
 		_visual.dead = true
