@@ -36,9 +36,12 @@ func fire() -> void:
 	for i in mini(_count(), on_screen.size()):
 		_strike(on_screen[i], dmg, r, 0.0)
 	# 8레벨: 번개가 비처럼 쏟아진다 (화면 안 적에게 8줄기 더, 조금씩 늦게)
+	# 한 적에게는 한 줄기만: 적이 적을 때(보스 1:1 결투) 8줄기가 전부 보스 한 마리에 꽂히지 않게
 	if level >= 8 and not on_screen.is_empty():
-		for i in 8:
-			_strike(on_screen[randi() % on_screen.size()], dmg * 0.5, r * 0.8, randf() * 0.6)
+		var rain := on_screen.duplicate()
+		rain.shuffle()
+		for i in mini(8, rain.size()):
+			_strike(rain[i], dmg * 0.5, r * 0.8, randf() * 0.6)
 
 
 func _strike(target: Enemy, dmg: float, r: float, delay: float) -> void:

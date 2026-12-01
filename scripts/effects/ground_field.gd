@@ -27,7 +27,9 @@ func _process(delta: float) -> void:
 			if enemy.global_position.distance_to(global_position) <= radius + enemy.radius:
 				if kind == "fire":
 					enemy.apply_burn(1.5, dps)
-				else:
+				elif Time.get_ticks_msec() - enemy.spark_hit_ms >= int(tick * 900.0):
+					# 전기장이 여러 겹 겹쳐도 한 적은 한 tick에 한 번만 맞는다
+					enemy.spark_hit_ms = Time.get_ticks_msec()
 					enemy.take_damage(damage)
 	queue_redraw()
 	if _t >= life:

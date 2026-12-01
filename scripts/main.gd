@@ -498,7 +498,7 @@ func _spawn_boss(d: Dictionary) -> void:
 		_start_duel(b)
 
 
-const BOSS_DROP_TIME := 1.6
+const BOSS_DROP_TIME := 1.2 # 경고 그림자 시간. 낙하 자체는 마지막 0.1초 (boss.gd DROP_FALL)
 const LandingDust := preload("res://scripts/effects/landing_dust.gd")
 
 

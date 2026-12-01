@@ -8,12 +8,16 @@ extends Node
 
 const HitSpark := preload("res://scripts/effects/hit_spark.gd")
 const DeathBurst := preload("res://scripts/effects/death_burst.gd")
+const MeleeSpark := preload("res://scripts/effects/melee_spark.gd")
 
 ## 설정: 화면 흔들림 켬/끔
 static var shake_on := true
 ## 지금 화면에 떠 있는 불티·터짐 수 (효과가 스스로 줄인다)
 static var sparks_alive := 0
 static var bursts_alive := 0
+static var splats_alive := 0
+## 체술 타격 중이면 true (enemy_hit이 일반 불티를 건너뛴다)
+static var in_melee := false
 
 static var _inst: Juice = null
 
@@ -30,6 +34,7 @@ var _last_stop_len := 0.0
 var _slow_until := 0.0
 var _slow_scale := 1.0
 var _seed := 0.0
+var _last_melee := -99.0
 
 
 func _ready() -> void:
@@ -37,6 +42,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # 멈칫 중에도 실제 시간으로 흔든다
 	sparks_alive = 0
 	bursts_alive = 0
+	splats_alive = 0
 	_seed = randf() * 100.0
 
 
@@ -141,7 +147,7 @@ static func enemy_hit(e: Enemy, amount: float, knock: Vector2, crit: bool) -> vo
 		shake(j.crit_shake)
 	elif e.is_boss:
 		shake(j.boss_hit_shake)
-	if sparks_alive >= j.max_sparks:
+	if sparks_alive >= j.max_sparks or in_melee:
 		return
 	var dir := knock.normalized()
 	if dir == Vector2.ZERO:
@@ -152,7 +158,34 @@ static func enemy_hit(e: Enemy, amount: float, knock: Vector2, crit: bool) -> vo
 	fx.big = strong
 	fx.crit = crit
 	fx.size = clampf(e.radius * e.size_mult / 7.0, 0.8, 2.5)
+	fx.ink = e.color
 	e.get_parent().add_child(fx)
+
+
+## 체술 타격 (할로우 나이트 느낌). player.body_hit이 부른다.
+## 한 번 휘둘러 여러 적을 맞히면 멈칫·반동·흔들림은 한 번(melee_gap 안), 흑백 스파크는 적마다.
+static func melee_hit(p: Player, e: Enemy, dir: Vector2) -> void:
+	if _inst == null:
+		return
+	var j: Dictionary = GameData.JUICE
+	var killed := e.dead
+	var now := _now()
+	var near: bool = e.global_position.distance_to(p.global_position) < j.recoil_range
+	if now - _inst._last_melee >= j.melee_gap:
+		_inst._last_melee = now
+		hitstop(j.melee_stop + (j.melee_kill_bonus if killed else 0.0), 0.0)
+		shake(j.melee_kill_shake if killed else j.melee_shake)
+		kick(dir * j.melee_kick) # 때린 쪽으로 화면을 툭
+		if near:
+			p.apply_recoil(-dir * j.recoil_speed)
+	if not _on_screen(e.global_position) or sparks_alive >= j.max_sparks:
+		return
+	var fx: Node2D = MeleeSpark.new()
+	fx.position = e.global_position - dir * e.radius * e.size_mult * 0.5 # 맞은 면
+	fx.dir = dir
+	fx.kill = killed
+	fx.size = clampf(e.radius * e.size_mult / 8.0, 0.85, 1.6)
+	e.get_parent().add_child.call_deferred(fx)
 
 
 ## 적이 쓰러졌을 때 (main이 부른다)
@@ -182,5 +215,9 @@ static func player_hurt(from_dir: Vector2) -> void:
 	hitstop(j.hurt_stop, 0.0)
 	shake(j.hurt_shake)
 	kick(from_dir * 6.0)
+	if _inst.player != null:
+		var fx: Node2D = preload("res://scripts/effects/hurt_burst.gd").new()
+		fx.position = _inst.player.global_position
+		_inst.player.get_parent().add_child.call_deferred(fx)
 	if _inst.hud != null and _inst.hud.has_method("flash_screen"):
 		_inst.hud.flash_screen(Color(0.9, 0.05, 0.05, 0.32))

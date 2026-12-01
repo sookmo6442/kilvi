@@ -3,7 +3,7 @@ extends Node2D
 ## 대시 충전이 여러 개면 대시 바가 칸으로 나뉘고, 다음 칸이 차오르는 모습이 보인다.
 
 const WIDTH := 22.0
-const Y := -60.0 # 귀 끝(-52) 바로 위
+const Y := -70.0 # 귀 끝(-64) 바로 위
 const HP_H := 3.0
 const DASH_H := 2.0
 const GAP := 1.0
