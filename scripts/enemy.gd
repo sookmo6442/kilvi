@@ -21,6 +21,7 @@ static var frozen_left := 0.0
 ## 킬비의 치명타 확률 (네잎클로버). 치명타는 피해 2배. 판 시작 때 0으로.
 static var crit_chance := 0.0
 var slow_time := 0.0
+var spark_hit_ms := -100000 # 뇌둔 전기장에 마지막으로 맞은 때 (겹친 전기장 중복 피해 막기)
 
 ## 암살 표식: 쿠나이에 맞을 때마다 1개. mark_limit개가 되면 즉시 처형.
 var marks := 0

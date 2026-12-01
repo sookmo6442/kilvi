@@ -24,14 +24,17 @@ func fire() -> void:
 	# 젖은 적을 먼저 노린다(성장)
 	near.sort_custom(func(a, b): return a.wet_left > 0.0 and b.wet_left <= 0.0)
 	var r := tech("wood", "radius") * player.area * lv_size() * player.ninja_area()
+	# 한 번 쓸 때 솟는 덩굴들은 같은 적을 한 번만 때린다(묶기는 그대로).
+	# 4레벨 양옆 덩굴이 가운데 적과 겹쳐서 보스 한 마리를 세 번씩 때리던 문제
+	var hit := {}
 	for i in mini(_count(), near.size()):
 		var at: Vector2 = near[i].global_position
-		_vine(at, r, 1.0)
+		_vine(at, r, 1.0).hit_set = hit
 		# 4레벨: 덩굴이 킬비→적 방향과 직각으로 세 곳에 줄지어 솟는다
 		if level >= 4:
 			var side := (at - player.global_position).normalized().orthogonal() * r * 1.6
-			_vine(at + side, r * 0.8, 0.8)
-			_vine(at - side, r * 0.8, 0.8)
+			_vine(at + side, r * 0.8, 0.8).hit_set = hit
+			_vine(at - side, r * 0.8, 0.8).hit_set = hit
 	# 8레벨: 가장 가까운 적 밑에서 거대한 나무가 솟아 넓게 묶는다
 	if level >= 8:
 		var target := nearest_enemy(REACH)

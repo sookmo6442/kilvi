@@ -18,6 +18,7 @@ var burning := 0.0 # 들불로 불붙은 남은 시간
 var _burn_tick := 0.0
 var burn_dps := 6.0
 var giant := false # 목둔 8레벨: 가운데에 거대한 나무가 솟는다
+var hit_set = null # 같이 솟은 덩굴끼리 나눠 쓰는 {적 id: true}. 이미 맞은 적은 피해 없이 묶기만
 
 
 func _ready() -> void:
@@ -63,7 +64,11 @@ func _spring() -> void:
 		if enemy == null or enemy.dead:
 			continue
 		if enemy.global_position.distance_to(global_position) < radius + enemy.radius * enemy.size_mult:
-			enemy.take_damage(damage)
+			var id := enemy.get_instance_id()
+			if hit_set == null or not hit_set.has(id):
+				if hit_set != null:
+					hit_set[id] = true
+				enemy.take_damage(damage)
 			if not enemy.dead:
 				enemy.apply_root(root_time)
 
