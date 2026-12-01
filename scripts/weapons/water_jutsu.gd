@@ -19,10 +19,12 @@ func fire() -> void:
 	var targets := []
 	var all := get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.dead)
 	all.sort_custom(func(a, b): return a.global_position.distance_squared_to(player.global_position) < b.global_position.distance_squared_to(player.global_position))
-	for i in _count():
+	# 한 적에게 한 발만: 적이 유도탄 수보다 적으면 남는 유도탄은 쏘지 않는다
+	# (보스 1:1 결투에서 8발이 전부 보스 한 마리에 몰리지 않게. 뇌둔과 같은 규칙)
+	for i in mini(_count(), all.size()):
 		var b := WaterBolt.new()
 		b.position = player.global_position
-		b.target = all[i % all.size()] if all.size() > 0 else null
+		b.target = all[i]
 		b.velocity = Vector2.from_angle(randf() * TAU) * GameData.TECH.water.speed
 		b.damage = tech("water", "damage") * player.might
 		b.wet_time = GameData.TECH.water.wet_time * player.duration

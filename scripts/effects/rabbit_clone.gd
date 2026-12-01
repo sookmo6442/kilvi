@@ -33,7 +33,7 @@ func _ready() -> void:
 	_body = KilviVisual.new()
 	_body.base_scale = 1.1
 	_body.scale = Vector2(1.0 if heading.x >= 0.0 else -1.0, 1.0) * 1.1
-	_body.moving = true
+	_body.running = true
 	_tint.add_child(_body)
 
 

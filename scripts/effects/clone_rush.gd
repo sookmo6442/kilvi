@@ -33,6 +33,7 @@ func _ready() -> void:
 	body.base_scale = 1.4
 	body.scale = Vector2(facing_x, 1.0) * 1.4
 	body.dashing = false
+	body.running = true
 	_tint.add_child(body)
 
 
