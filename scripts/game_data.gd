@@ -5,7 +5,7 @@ extends RefCounted
 const RUN_LENGTH := 1200.0 # 한 판 길이(초). 이때 최종 보스가 나오고, 잡으면 클리어.
 const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
-const VERSION := "0.26.9"
+const VERSION := "0.26.10"
 const MAX_ENEMIES := 500
 
 ## 타격감 (scripts/juice.gd). 흔들림 세기는 0~1.
@@ -23,8 +23,15 @@ const JUICE := {
 	"boss_hit_shake": 0.08,
 	"big_kill_stop": 0.05,   # 큰 적(엘리트·거북·표적) 처치 멈칫
 	"big_kill_shake": 0.28,
-	"melee_stop": 0.022,     # 체술로 벨 때 짧은 멈칫
-	"melee_gap": 0.16,       # 체술 멈칫 최소 간격
+	"melee_stop": 0.055,     # 체술로 벨 때 멈칫 (할로우 나이트 0.065)
+	"melee_gap": 0.26,       # 체술 멈칫·반동·흔들림 최소 간격 (한 번 휘두르기)
+	"melee_kill_bonus": 0.025, # 체술로 처치하면 멈칫 추가
+	"melee_shake": 0.24,
+	"melee_kill_shake": 0.36,
+	"melee_kick": 5.0,       # 때린 쪽으로 화면이 툭 밀리는 픽셀
+	"recoil_speed": 170.0,   # 체술 반동: 때린 반대쪽으로 밀려나는 속도
+	"recoil_friction": 1400.0, # 반동이 줄어드는 속도 (약 0.12초)
+	"recoil_range": 90.0,    # 킬비 가까이 맞힐 때만 반동 (분신이 멀리서 벤 건 제외)
 	"hurt_stop": 0.1,        # 킬비가 맞을 때 멈칫
 	"hurt_shake": 0.55,
 	"max_sparks": 22,        # 화면에 동시에 뜨는 불티 수

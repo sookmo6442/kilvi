@@ -134,8 +134,9 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("dash"):
 			_dash_buffer = DASH_BUFFER # 대시 중에 누른 건 끝나자마자 다음 대시로
 	else:
-		position += move_dir * base_speed * speed_mult * delta
+		position += move_dir * base_speed * speed_mult * delta + _recoil * delta
 		_handle_dash_input(delta)
+	_recoil = _recoil.move_toward(Vector2.ZERO, GameData.JUICE.recoil_friction * delta)
 
 	_visual.moving = move_dir != Vector2.ZERO
 	_visual.dashing = _dash_time > 0.0 and not _body_dash_visible()
@@ -225,10 +226,29 @@ func momentum_mult() -> float:
 
 ## 체술 타격 한 번: 기세 배율을 곱해 때리고 기세를 쌓는다
 func body_hit(enemy: Enemy, dmg: float, knock: Vector2 = Vector2.ZERO) -> void:
+	Juice.in_melee = true # 일반 타격 이펙트 대신 체술 전용 흑백 스파크를 쓴다
 	enemy.take_damage(dmg * momentum_mult(), knock)
-	Juice.hitstop(GameData.JUICE.melee_stop, GameData.JUICE.melee_gap)
+	Juice.in_melee = false
+	var dir := knock.normalized()
+	if dir == Vector2.ZERO:
+		dir = (enemy.global_position - global_position).normalized()
+	Juice.melee_hit(self, enemy, dir)
 	momentum = mini(momentum + 1, GameData.MOMENTUM_MAX)
 	_momentum_left = GameData.MOMENTUM_TIME
+
+
+## 체술 반동: 때린 반대쪽으로 살짝 밀려난다 (대시 중에는 없음)
+var _recoil := Vector2.ZERO
+
+
+func apply_recoil(v: Vector2) -> void:
+	if _dash_time > 0.0:
+		return
+	_recoil = v
+
+
+func is_dashing() -> bool:
+	return _dash_time > 0.0
 
 
 ## 타격감: 짧은 멈칫
